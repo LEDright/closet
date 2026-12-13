@@ -1,0 +1,3585 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ARCHIVE CLOSET" />
+  <meta name="theme-color" content="#F6F6F4" />
+  <title>ARCHIVE CLOSET — パーソナル・ワードローブ＆着せ替え</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            base: '#F6F6F4',
+            surface: '#FFFFFF',
+            ink: '#1A1A1A',
+            muted: '#70706C',
+            hairline: '#E2E2DE',
+            subtle: '#EFEFEC',
+          },
+          borderRadius: {
+            sharp: '2px',
+            panel: '4px',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #ECECE9;
+      color: #1A1A1A;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      overscroll-behavior-y: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .app-height { min-height: 100dvh; }
+    .pb-safe { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+    .bottom-bar-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+    /* 着せ替えキャンバス背景トーン */
+    .stage-bg-white {
+      background-color: #FFFFFF;
+      background-image: radial-gradient(#E2E2DE 0.8px, transparent 0.8px);
+      background-size: 16px 16px;
+    }
+    .stage-bg-gray {
+      background-color: #EAEAE6;
+      background-image: radial-gradient(#D4D4CE 0.8px, transparent 0.8px);
+      background-size: 16px 16px;
+    }
+    .stage-bg-dark {
+      background-color: #262626;
+      background-image: radial-gradient(#3D3D3A 0.8px, transparent 0.8px);
+      background-size: 16px 16px;
+    }
+
+    /* 透過チェッカー */
+    .alpha-checker {
+      background-color: #FFFFFF;
+      background-image:
+        linear-gradient(45deg, #EFEFEC 25%, transparent 25%),
+        linear-gradient(-45deg, #EFEFEC 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #EFEFEC 75%),
+        linear-gradient(-45deg, transparent 75%, #EFEFEC 75%);
+      background-size: 14px 14px;
+      background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+    }
+
+    /* 着せ替えキャンバス：Safariのスクロール・ズーム暴発防止 */
+    #dressup-stage {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    /* 着せ替えアイテム */
+    .stage-item {
+      position: absolute;
+      transform-origin: center center;
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+    }
+    .stage-item:active { cursor: grabbing; }
+    .stage-item.is-selected {
+      outline: 1px dashed #1A1A1A;
+      outline-offset: 3px;
+    }
+    .stage-bg-dark .stage-item.is-selected {
+      outline: 1px dashed #FFFFFF;
+    }
+
+    /* カスタムレンジスライダー */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #E2E2DE;
+      height: 2px;
+      border-radius: 0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      background: #1A1A1A;
+      border-radius: 2px;
+      cursor: pointer;
+    }
+
+    @keyframes toastFade {
+      from { opacity: 0; transform: translate(-50%, 6px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim { animation: toastFade 0.16s ease-out forwards; }
+  </style>
+</head>
+<body class="flex justify-center">
+
+  <!-- モバイルアプリ中央コンテナ（最大480px） -->
+  <div id="app-shell" class="w-full max-w-[480px] app-height bg-base flex flex-col relative border-x border-hairline">
+
+    <!-- ==================== 上部ヘッダー ==================== -->
+    <header class="sticky top-0 z-30 bg-base/95 backdrop-blur-xs border-b border-hairline px-4 h-12 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2.5">
+        <span class="w-5 h-5 border border-ink flex items-center justify-center text-[9px] font-bold tracking-widest text-ink">AC</span>
+        <h1 class="text-xs font-bold tracking-[0.16em] text-ink uppercase">ARCHIVE CLOSET</h1>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-header-copy-all" type="button" class="h-8 px-2 rounded-sharp bg-surface border border-hairline flex items-center gap-1 text-[10px] font-medium text-ink active:bg-subtle transition" title="AI提案用に全服リストをコピー">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <rect x="8" y="8" width="12" height="12" rx="1" />
+            <path stroke-linecap="round" d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3" />
+          </svg>
+          <span>全服コピー</span>
+        </button>
+        <button id="btn-open-profile" type="button" class="w-8 h-8 rounded-sharp bg-surface border border-hairline flex items-center justify-center text-ink active:bg-subtle transition" aria-label="マイ体型・設定">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="3.5" />
+            <path stroke-linecap="round" d="M5 20c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== メインビュー領域 ==================== -->
+    <main class="flex-1 pb-safe overflow-y-auto">
+
+      <!-- =========================================================
+           タブ1：着せ替え（リアルタイム着せ替えキャンバス）
+      ========================================================= -->
+      <section id="view-dressup" class="flex flex-col">
+
+        <!-- キャンバス上部コントロールバー -->
+        <div class="bg-base border-b border-hairline px-3 py-2 flex items-center justify-between gap-2">
+          <!-- 左：服のみ / 全身重ね -->
+          <div class="inline-flex bg-subtle p-0.5 rounded-sharp border border-hairline">
+            <button data-stage-mode="clothes" class="stage-mode-btn px-2.5 py-1 rounded-sharp text-[10px] font-semibold bg-ink text-surface transition">服のみ</button>
+            <button data-stage-mode="person" class="stage-mode-btn px-2.5 py-1 rounded-sharp text-[10px] font-medium text-muted transition">全身重ね</button>
+          </div>
+
+          <!-- 右：背景トーン3ドット ＋ 実寸ガイド -->
+          <div class="flex items-center gap-2">
+            <div class="inline-flex items-center gap-1.5 bg-surface px-2 py-1 rounded-sharp border border-hairline" title="キャンバス背景トーン">
+              <button type="button" data-stage-bg="white" class="stage-bg-dot w-3.5 h-3.5 rounded-full bg-white border border-ink ring-1 ring-ink ring-offset-1" aria-label="白背景"></button>
+              <button type="button" data-stage-bg="gray" class="stage-bg-dot w-3.5 h-3.5 rounded-full bg-[#EAEAE6] border border-hairline" aria-label="ライトグレー背景"></button>
+              <button type="button" data-stage-bg="dark" class="stage-bg-dot w-3.5 h-3.5 rounded-full bg-[#262626] border border-hairline" aria-label="チャコール背景"></button>
+            </div>
+            <button id="btn-toggle-ruler" type="button" class="px-2 py-1 rounded-sharp border border-hairline bg-surface text-[10px] font-medium text-muted flex items-center gap-1 active:bg-subtle transition">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" d="M4 7h16M4 17h16M7 7v4M12 7v6M17 7v4" />
+              </svg>
+              <span>実寸ガイド</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 着せ替えキャンバス本体 -->
+        <div class="relative bg-surface border-b border-hairline">
+          <div id="dressup-stage" class="relative w-full h-[356px] stage-bg-white overflow-hidden">
+            <!-- 全身重ねベース写真 -->
+            <img id="stage-person-bg" src="" alt="全身ベース" class="hidden absolute inset-0 w-full h-full object-contain pointer-events-none" />
+            <!-- 人体シルエットガイド -->
+            <svg id="stage-mannequin-svg" class="absolute inset-0 w-full h-full pointer-events-none opacity-35" viewBox="0 0 240 356" preserveAspectRatio="xMidYMid meet">
+              <circle cx="120" cy="34" r="14" fill="none" stroke="#9C9C96" stroke-width="1.2" />
+              <path d="M92 58 C92 52 148 52 148 58 L158 148 L146 152 L142 334 L124 334 L120 202 L116 334 L98 334 L94 152 L82 148 Z" fill="none" stroke="#9C9C96" stroke-width="1.2" />
+            </svg>
+
+            <!-- 実寸ガイドオーバーレイ -->
+            <div id="stage-ruler-overlay" class="hidden absolute inset-0 pointer-events-none z-40"></div>
+
+            <!-- 着用アイテムレイヤー -->
+            <div id="stage-layers" class="absolute inset-0"></div>
+
+            <!-- 空状態ガイド -->
+            <div id="stage-empty-hint" class="absolute inset-0 flex items-center justify-center pointer-events-none px-6">
+              <p class="text-[11px] font-medium text-muted bg-base/90 px-3.5 py-1.5 rounded-sharp border border-hairline">下のアイテムを選択して着用</p>
+            </div>
+
+            <!-- 右上クリアボタン -->
+            <button id="btn-stage-clear" type="button" class="absolute top-2.5 right-2.5 z-50 px-2 py-1 rounded-sharp bg-base/95 border border-hairline text-[10px] font-medium text-muted active:text-ink transition">
+              クリア
+            </button>
+          </div>
+
+          <!-- レイヤー順序ミニチップバー（キャンバス直下） -->
+          <div id="layer-chips-bar" class="hidden px-3 py-1.5 bg-base border-t border-hairline flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+
+          <!-- 選択中アイテムのコンパクト操作バー -->
+          <div id="stage-item-controls" class="hidden bg-ink text-surface px-3 py-2 flex items-center justify-between gap-1.5 text-[10px]">
+            <span id="stage-selected-label" class="font-semibold truncate max-w-[84px]">トップス</span>
+            <div class="flex items-center gap-1">
+              <button id="btn-layer-up" type="button" class="px-2 py-1 rounded-sharp border border-surface/30 text-[10px] active:bg-surface/20">前へ</button>
+              <button id="btn-layer-down" type="button" class="px-2 py-1 rounded-sharp border border-surface/30 text-[10px] active:bg-surface/20">後ろへ</button>
+              <button id="btn-layer-reset" type="button" class="px-2 py-1 rounded-sharp border border-surface/30 text-[10px] active:bg-surface/20">リセット</button>
+              <button id="btn-layer-remove" type="button" class="px-2 py-1 rounded-sharp border border-surface/30 text-[10px] active:bg-surface/20">外す</button>
+              <button id="btn-layer-done" type="button" class="px-2 py-1 rounded-sharp bg-surface text-ink font-semibold text-[10px]">完了</button>
+            </div>
+          </div>
+
+          <!-- 動的連動する着方指定バー（配置カテゴリがあるときのみ表示） -->
+          <div id="styling-bar" class="hidden px-3 py-1.5 bg-base border-t border-hairline flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+
+          <!-- アクションバー -->
+          <div class="px-3 py-2 bg-surface border-t border-hairline space-y-1.5">
+            <div class="grid grid-cols-4 gap-1.5">
+              <button id="btn-keep-plan-a" type="button" class="py-1.5 px-1 rounded-sharp bg-base border border-hairline text-ink text-[10px] font-medium active:bg-subtle transition">A案キープ</button>
+              <button id="btn-compare-ab" type="button" class="py-1.5 px-1 rounded-sharp bg-base border border-hairline text-muted text-[10px] font-medium active:bg-subtle transition disabled:opacity-40" disabled>A/B比較</button>
+              <button id="btn-export-png" type="button" class="py-1.5 px-1 rounded-sharp bg-base border border-hairline text-ink text-[10px] font-medium active:bg-subtle transition">PNG保存</button>
+              <button id="btn-gacha" type="button" class="py-1.5 px-1 rounded-sharp bg-base border border-hairline text-ink text-[10px] font-medium active:bg-subtle transition">ガチャ</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="btn-open-save-outfit" type="button" class="py-2 px-2 rounded-sharp bg-base border border-hairline text-ink text-[10px] font-semibold active:bg-subtle transition flex items-center justify-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
+                <span>コーデ保存</span>
+              </button>
+              <button id="btn-open-save-cal" type="button" class="py-2 px-2 rounded-sharp bg-base border border-hairline text-ink text-[10px] font-semibold active:bg-subtle transition flex items-center justify-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="1" /><path stroke-linecap="round" d="M8 3v4M16 3v4M3 10h18" /></svg>
+                <span>カレンダー</span>
+              </button>
+              <button id="btn-open-gemini" type="button" class="py-2 px-2 rounded-sharp bg-ink text-surface text-[10px] font-semibold active:opacity-85 transition flex items-center justify-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1" /><path stroke-linecap="round" d="M9 9h6M9 13h6M9 17h4" /></svg>
+                <span>リアル着画</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 下半分：服ピッカー -->
+        <div class="bg-base flex flex-col">
+          <!-- カテゴリタブ -->
+          <div id="picker-cat-tabs" class="px-3 pt-2.5 pb-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
+
+          <!-- サブフィルタ行 -->
+          <div class="px-3 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <select id="picker-season-select" class="px-2 py-1 rounded-sharp bg-surface border border-hairline text-[10px] font-medium text-ink focus:outline-none">
+              <option value="すべて">季節: すべて</option>
+              <option value="春">春</option>
+              <option value="夏">夏</option>
+              <option value="秋">秋</option>
+              <option value="冬">冬</option>
+            </select>
+            <button id="picker-hide-laundry" type="button" class="shrink-0 px-2.5 py-1 rounded-sharp text-[10px] font-medium bg-ink text-surface border border-ink transition">
+              洗濯中を隠す
+            </button>
+            <button id="picker-show-wishlist" type="button" class="shrink-0 px-2.5 py-1 rounded-sharp text-[10px] font-medium bg-surface border border-hairline text-muted transition">
+              検討中を表示
+            </button>
+          </div>
+
+          <!-- ピッカーグリッド -->
+          <div id="picker-grid" class="px-3 pb-4 grid grid-cols-3 gap-2"></div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           タブ2：コーデ集（お気に入りコーデ一覧）
+      ========================================================= -->
+      <section id="view-outfits" class="hidden p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-hairline pb-2.5">
+          <div>
+            <h2 class="text-sm font-bold tracking-wide text-ink">コーデ集</h2>
+            <p id="outfits-count-label" class="text-[10px] text-muted mt-0.5">0件のスタイル</p>
+          </div>
+          <button id="btn-outfits-go-create" type="button" class="px-3 py-1.5 rounded-sharp bg-ink text-surface text-[10px] font-semibold active:opacity-85 transition">
+            新規作成
+          </button>
+        </div>
+
+        <!-- シーンタグフィルタ -->
+        <div id="outfits-tag-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <!-- 2カラムギャラリー -->
+        <div id="outfits-grid" class="grid grid-cols-2 gap-2.5"></div>
+      </section>
+
+      <!-- =========================================================
+           タブ3：カレンダー（着用ログ＆予定）
+      ========================================================= -->
+      <section id="view-calendar" class="hidden p-4 space-y-3.5">
+        <div class="bg-surface rounded-panel border border-hairline p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <button id="btn-cal-prev" type="button" class="w-7 h-7 rounded-sharp bg-base border border-hairline flex items-center justify-center text-ink active:bg-subtle">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+            </button>
+            <h2 id="cal-month-title" class="text-xs font-bold tracking-wider text-ink">2026年 12月</h2>
+            <button id="btn-cal-next" type="button" class="w-7 h-7 rounded-sharp bg-base border border-hairline flex items-center justify-center text-ink active:bg-subtle">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-7 text-center text-[10px] font-medium text-muted border-b border-hairline pb-1.5">
+            <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
+          </div>
+
+          <div id="cal-days-grid" class="grid grid-cols-7 gap-1"></div>
+        </div>
+
+        <p class="text-[10px] text-muted text-center">日付をタップして着用ログの確認・登録・編集ができます</p>
+      </section>
+
+      <!-- =========================================================
+           タブ4：クローゼット（管理・登録・着回し逆引き）
+      ========================================================= -->
+      <section id="view-closet" class="hidden p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-hairline pb-2.5">
+          <div>
+            <h2 class="text-sm font-bold tracking-wide text-ink">クローゼット</h2>
+            <p id="closet-count-label" class="text-[10px] text-muted mt-0.5">手持ち: 0着 / 検討中: 0着</p>
+          </div>
+          <button id="btn-open-add-item" type="button" class="px-3 py-1.5 rounded-sharp bg-ink text-surface text-[10px] font-semibold active:opacity-85 transition flex items-center gap-1">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
+            <span>アイテム登録</span>
+          </button>
+        </div>
+
+        <!-- 手持ち / 検討中 セグメント -->
+        <div class="grid grid-cols-2 bg-subtle p-0.5 rounded-sharp border border-hairline">
+          <button data-closet-status="owned" type="button" class="closet-status-btn py-1.5 rounded-sharp text-[11px] font-semibold bg-ink text-surface transition">手持ち</button>
+          <button data-closet-status="wishlist" type="button" class="closet-status-btn py-1.5 rounded-sharp text-[11px] font-medium text-muted transition">検討中（買う前試着）</button>
+        </div>
+
+        <!-- カテゴリタブ -->
+        <div id="closet-cat-tabs" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
+
+        <!-- 季節フィルタ ＆ 並べ替え -->
+        <div class="grid grid-cols-2 gap-2">
+          <select id="closet-season-filter" class="px-2.5 py-1.5 rounded-sharp bg-surface border border-hairline text-[10px] font-medium text-ink focus:outline-none">
+            <option value="すべて">季節: すべて</option>
+            <option value="春">春</option>
+            <option value="夏">夏</option>
+            <option value="秋">秋</option>
+            <option value="冬">冬</option>
+          </select>
+          <select id="closet-sort-select" class="px-2.5 py-1.5 rounded-sharp bg-surface border border-hairline text-[10px] font-medium text-ink focus:outline-none">
+            <option value="newest">並べ替え: 登録新しい順</option>
+            <option value="mostWorn">並べ替え: 着用回数が多い順</option>
+            <option value="leastWorn">並べ替え: 最近着ていない順</option>
+          </select>
+        </div>
+
+        <!-- 2列アイテムグリッド -->
+        <div id="closet-grid" class="grid grid-cols-2 gap-2.5"></div>
+      </section>
+
+    </main>
+
+    <!-- ==================== 下部固定4タブナビゲーション ==================== -->
+    <nav class="fixed bottom-0 w-full max-w-[480px] z-30 bg-base/95 backdrop-blur-xs border-t border-hairline bottom-bar-safe">
+      <div class="grid grid-cols-4 h-14">
+        <button data-tab="dressup" type="button" class="nav-tab-btn flex flex-col items-center justify-center text-ink transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 4h8l4 4-3 3-2-2v11H9V9L7 11 4 8l4-4z" />
+          </svg>
+          <span class="text-[10px] font-semibold mt-1">着せ替え</span>
+        </button>
+        <button data-tab="outfits" type="button" class="nav-tab-btn flex flex-col items-center justify-center text-muted transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <rect x="4" y="4" width="6.5" height="6.5" />
+            <rect x="13.5" y="4" width="6.5" height="6.5" />
+            <rect x="4" y="13.5" width="6.5" height="6.5" />
+            <rect x="13.5" y="13.5" width="6.5" height="6.5" />
+          </svg>
+          <span class="text-[10px] font-medium mt-1">コーデ集</span>
+        </button>
+        <button data-tab="calendar" type="button" class="nav-tab-btn flex flex-col items-center justify-center text-muted transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <rect x="3" y="5" width="18" height="16" rx="1" />
+            <path stroke-linecap="round" d="M8 3v4M16 3v4M3 10h18" />
+          </svg>
+          <span class="text-[10px] font-medium mt-1">カレンダー</span>
+        </button>
+        <button data-tab="closet" type="button" class="nav-tab-btn flex flex-col items-center justify-center text-muted transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6a2 2 0 112 2c0 1.2-2 1.8-2 3l-8 5.5h16L12 11" />
+          </svg>
+          <span class="text-[10px] font-medium mt-1">クローゼット</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- =========================================================
+       モーダル1：アイテム登録・編集 ＆ 写真加工スタジオ
+  ========================================================= -->
+  <div id="modal-item-editor" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/50">
+    <div class="bg-surface w-full max-w-[480px] rounded-t-panel sm:rounded-panel border border-hairline max-h-[94dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-hairline bg-base flex items-center justify-between shrink-0">
+        <h3 id="item-editor-title" class="text-xs font-bold tracking-wide text-ink">アイテム登録</h3>
+        <button id="btn-close-item-editor" type="button" class="w-7 h-7 rounded-sharp bg-surface border border-hairline text-muted flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+
+      <div class="overflow-y-auto p-4 space-y-4 flex-1">
+        <input type="hidden" id="edit-item-id" />
+
+        <!-- 写真アップロード＆加工スタジオ -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] font-semibold text-ink">アイテム画像（必須）</label>
+            <button type="button" id="btn-trigger-item-photo" class="px-2.5 py-1 rounded-sharp bg-base border border-hairline text-[10px] font-medium text-ink">
+              画像を選択 / 変更
+            </button>
+            <input type="file" id="input-item-photo" accept="image/*" class="hidden" />
+          </div>
+
+          <!-- プレビュー＆Canvas加工エリア -->
+          <div id="studio-container" class="relative w-full h-64 rounded-sharp border border-hairline alpha-checker overflow-hidden flex items-center justify-center">
+            <div id="studio-empty" class="text-center p-4 space-y-1.5 cursor-pointer">
+              <svg class="w-6 h-6 mx-auto text-muted" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <rect x="3" y="5" width="18" height="14" rx="1" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <p class="text-[11px] font-semibold text-ink">タップしてスクショ・写真を選択</p>
+              <p class="text-[10px] text-muted">4辺クロップ・傾き補正・スポイト背景透過・ブラシ修正に対応</p>
+            </div>
+            <canvas id="studio-canvas" class="hidden max-w-full max-h-full touch-none"></canvas>
+            <!-- 4辺クロップガイド枠 -->
+            <div id="crop-overlay" class="hidden absolute inset-0 pointer-events-none">
+              <div id="crop-box" class="absolute border border-ink bg-ink/10"></div>
+            </div>
+          </div>
+
+          <!-- 写真加工ツールバー -->
+          <div id="studio-toolbar" class="hidden bg-base rounded-sharp p-2.5 border border-hairline space-y-2.5">
+            <div class="grid grid-cols-4 gap-1">
+              <button type="button" data-tool="crop" class="studio-tool-btn py-1.5 rounded-sharp bg-surface border border-hairline text-[10px] font-medium text-ink">4辺切抜</button>
+              <button type="button" data-tool="rotate" class="studio-tool-btn py-1.5 rounded-sharp bg-surface border border-hairline text-[10px] font-medium text-ink">傾き補正</button>
+              <button type="button" data-tool="bgremove" class="studio-tool-btn py-1.5 rounded-sharp bg-surface border border-hairline text-[10px] font-medium text-ink">背景透過</button>
+              <button type="button" id="btn-studio-reset-all" class="py-1.5 rounded-sharp bg-surface border border-hairline text-[10px] font-medium text-muted">加工リセット</button>
+            </div>
+
+            <!-- 4辺クロップスライダー -->
+            <div id="tool-panel-crop" class="hidden space-y-2">
+              <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[10px]">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-muted w-5">上</span>
+                  <input type="range" id="crop-top" min="0" max="45" value="5" class="flex-1" />
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-muted w-5">下</span>
+                  <input type="range" id="crop-bottom" min="0" max="45" value="5" class="flex-1" />
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-muted w-5">左</span>
+                  <input type="range" id="crop-left" min="0" max="45" value="5" class="flex-1" />
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-muted w-5">右</span>
+                  <input type="range" id="crop-right" min="0" max="45" value="5" class="flex-1" />
+                </div>
+              </div>
+              <button type="button" id="btn-apply-crop" class="w-full py-1.5 rounded-sharp bg-ink text-surface text-[10px] font-semibold">切り抜きを適用</button>
+            </div>
+
+            <!-- 傾き補正 (-15°〜+15°) -->
+            <div id="tool-panel-rotate" class="hidden space-y-1.5">
+              <div class="flex items-center justify-between text-[10px]">
+                <span class="text-muted">角度調整 (-15°〜+15°)</span>
+                <span id="rotate-val-label" class="font-semibold text-ink">0°</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input type="range" id="studio-rotate-slider" min="-15" max="15" step="0.5" value="0" class="flex-1" />
+                <button type="button" id="btn-apply-rotate" class="px-3 py-1 rounded-sharp bg-ink text-surface text-[10px] font-semibold">確定</button>
+              </div>
+            </div>
+
+            <!-- スポイト付き背景透過 ＆ 消しゴム・復元ブラシ -->
+            <div id="tool-panel-bgremove" class="hidden space-y-2">
+              <div class="grid grid-cols-3 gap-1">
+                <button type="button" data-submode="eyedropper" class="bg-submode-btn py-1.5 rounded-sharp text-[10px] font-semibold bg-ink text-surface border border-ink">スポイト指定</button>
+                <button type="button" data-submode="erase" class="bg-submode-btn py-1.5 rounded-sharp text-[10px] font-medium bg-surface text-muted border border-hairline">消しゴム</button>
+                <button type="button" data-submode="restore" class="bg-submode-btn py-1.5 rounded-sharp text-[10px] font-medium bg-surface text-muted border border-hairline">復元ブラシ</button>
+              </div>
+
+              <!-- スポイト詳細 -->
+              <div id="subpanel-eyedropper" class="space-y-1.5">
+                <div class="flex items-center justify-between text-[10px]">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-muted">対象色:</span>
+                    <span id="eyedropper-color-chip" class="inline-block w-4 h-4 rounded-sharp border border-ink bg-white"></span>
+                    <span id="eyedropper-hint" class="text-[9px] text-muted">背景をタップで色取得</span>
+                  </div>
+                  <span id="bg-tol-label" class="font-semibold text-ink">許容 36</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <input type="range" id="studio-bg-tolerance" min="8" max="100" step="2" value="36" class="flex-1" />
+                  <button type="button" id="btn-run-bgremove" class="px-3 py-1.5 rounded-sharp bg-ink text-surface text-[10px] font-semibold shrink-0">背景を透過</button>
+                </div>
+              </div>
+
+              <!-- ブラシ詳細 -->
+              <div id="subpanel-brush" class="hidden flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-1">
+                  <span class="text-[10px] text-muted shrink-0">ブラシ径</span>
+                  <input type="range" id="studio-brush-size" min="6" max="44" value="18" class="w-full" />
+                </div>
+                <button type="button" id="btn-studio-undo" class="px-2.5 py-1 rounded-sharp bg-surface border border-hairline text-[10px] font-medium text-ink">1つ戻す</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- NEW FEATURE B：任意無料APIキーによる「AIで写真から自動入力」 -->
+          <div class="space-y-1.5 pt-1">
+            <button type="button" id="btn-ai-photo-autofill" class="w-full py-2 px-3 rounded-sharp bg-surface border border-ink text-ink text-[11px] font-semibold flex items-center justify-center gap-1.5 active:bg-subtle transition disabled:opacity-50">
+              <svg id="ai-autofill-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V6a2 2 0 012-2h2M4 16v2a2 2 0 002 2h2m8-16h2a2 2 0 012 2v2m-4 12h2a2 2 0 002-2v-2" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v8M8 12h8" />
+              </svg>
+              <svg id="ai-autofill-spinner" class="hidden w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"></circle>
+                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v2a6 6 0 00-6 6H4z"></path>
+              </svg>
+              <span id="ai-autofill-label">AIで写真から自動入力</span>
+            </button>
+
+            <!-- APIキー未設定時のインライン案内 -->
+            <div id="ai-key-missing-banner" class="hidden bg-base border border-hairline rounded-sharp p-2.5 text-[10px] text-muted space-y-1.5 leading-relaxed">
+              <p>右上の設定から無料のGemini APIキーを登録すると、写真からアイテム名・カテゴリ・季節・特徴メモを自動入力できます。</p>
+              <button type="button" id="btn-go-api-settings" class="inline-flex items-center gap-1 text-ink font-semibold underline underline-offset-2">
+                <span>APIキーを設定する</span>
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- NEW FEATURE A：オフライン説明文パース（フリマ・通販テキストから寸法一括抽出） -->
+          <div class="bg-base rounded-sharp p-2.5 border border-hairline space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-semibold text-ink">フリマ・通販の説明文から自動入力</span>
+              <span class="text-[9px] text-muted">設定不要・オフライン</span>
+            </div>
+            <textarea id="input-desc-parse" rows="3" placeholder="メルカリや通販サイトの商品サイズ説明文をそのまま貼り付け（例：着丈64cm 身幅55cm 肩幅48cm）..." class="w-full p-2 rounded-sharp bg-surface border border-hairline text-[11px] leading-relaxed text-ink focus:outline-none focus:border-ink"></textarea>
+            <button type="button" id="btn-parse-desc" class="w-full py-1.5 rounded-sharp bg-ink text-surface text-[10px] font-semibold active:opacity-85 transition">
+              説明文から寸法を抽出
+            </button>
+            <div id="desc-parse-feedback" class="hidden px-2.5 py-1.5 rounded-sharp bg-surface border border-ink text-[10px] font-medium text-ink leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- メタ情報フォーム（価格・コスパ欄なし） -->
+        <form id="form-item-meta" class="space-y-3">
+          <div class="grid grid-cols-2 gap-1.5">
+            <label class="flex items-center justify-center py-2 rounded-sharp border border-hairline bg-base text-[11px] font-medium cursor-pointer has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:border-ink transition">
+              <input type="radio" name="itemStatus" value="owned" checked class="hidden" />
+              <span>手持ち</span>
+            </label>
+            <label class="flex items-center justify-center py-2 rounded-sharp border border-hairline bg-base text-[11px] font-medium cursor-pointer has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:border-ink transition">
+              <input type="radio" name="itemStatus" value="wishlist" class="hidden" />
+              <span>検討中（買う前試着）</span>
+            </label>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-ink mb-1">カテゴリ</label>
+            <select id="edit-item-category" class="w-full px-3 py-2 rounded-sharp bg-base border border-hairline text-xs font-medium text-ink focus:outline-none focus:border-ink">
+              <option value="アウター">アウター</option>
+              <option value="トップス" selected>トップス</option>
+              <option value="インナー">インナー</option>
+              <option value="ボトムス">ボトムス</option>
+              <option value="靴">靴</option>
+              <option value="小物">小物</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-ink mb-1">季節（複数選択可）</label>
+            <div class="grid grid-cols-4 gap-1.5">
+              <label class="flex items-center justify-center py-1.5 rounded-sharp border border-hairline bg-base text-[11px] font-medium cursor-pointer has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:border-ink transition">
+                <input type="checkbox" name="itemSeason" value="春" checked class="hidden" />
+                <span>春</span>
+              </label>
+              <label class="flex items-center justify-center py-1.5 rounded-sharp border border-hairline bg-base text-[11px] font-medium cursor-pointer has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:border-ink transition">
+                <input type="checkbox" name="itemSeason" value="夏" class="hidden" />
+                <span>夏</span>
+              </label>
+              <label class="flex items-center justify-center py-1.5 rounded-sharp border border-hairline bg-base text-[11px] font-medium cursor-pointer has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:border-ink transition">
+                <input type="checkbox" name="itemSeason" value="秋" checked class="hidden" />
+                <span>秋</span>
+              </label>
+              <label class="flex items-center justify-center py-1.5 rounded-sharp border border-hairline bg-base text-[11px] font-medium cursor-pointer has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:border-ink transition">
+                <input type="checkbox" name="itemSeason" value="冬" class="hidden" />
+                <span>冬</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-ink mb-1">アイテム名（任意）</label>
+              <input id="edit-item-name" type="text" placeholder="例：90s ストレートデニム" class="w-full px-3 py-2 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink focus:bg-surface" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-ink mb-1">メモ（任意）</label>
+              <input id="edit-item-memo" type="text" placeholder="例：厚手コットン / ゆったりシルエット" class="w-full px-3 py-2 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink focus:bg-surface" />
+            </div>
+          </div>
+
+          <div class="bg-base rounded-sharp p-3 border border-hairline space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-ink">知っている寸法 (cm)</span>
+              <span class="text-[9px] text-muted">空欄可・保存時に透明余白を自動トリム</span>
+            </div>
+            <div id="edit-dims-container" class="grid grid-cols-2 gap-2"></div>
+          </div>
+
+          <!-- 保存して閉じる / 保存して続けて登録 -->
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" id="btn-save-and-continue" class="py-2.5 rounded-sharp bg-base border border-ink text-ink text-xs font-semibold active:bg-subtle transition">
+              保存して続けて登録
+            </button>
+            <button type="submit" id="btn-save-and-close" class="py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85 transition">
+              保存して閉じる
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル2：アイテム詳細 ＆ 着回し逆引き
+  ========================================================= -->
+  <div id="modal-item-detail" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/50">
+    <div class="bg-surface w-full max-w-[480px] rounded-t-panel sm:rounded-panel border border-hairline max-h-[90dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-hairline bg-base flex items-center justify-between">
+        <h3 class="text-xs font-bold tracking-wide text-ink">アイテム詳細・着回し逆引き</h3>
+        <button id="btn-close-item-detail" type="button" class="w-7 h-7 rounded-sharp bg-surface border border-hairline text-muted flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div id="item-detail-body" class="p-4 overflow-y-auto space-y-4 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル3：コーデ保存モーダル（お気に入り）
+  ========================================================= -->
+  <div id="modal-save-outfit" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/50">
+    <div class="bg-surface w-full max-w-[480px] rounded-t-panel sm:rounded-panel border border-hairline p-4 space-y-3.5">
+      <div class="flex items-center justify-between border-b border-hairline pb-2.5">
+        <h3 class="text-xs font-bold tracking-wide text-ink">コーデ集に保存</h3>
+        <button id="btn-close-save-outfit" type="button" class="w-7 h-7 rounded-sharp bg-base border border-hairline text-muted flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-semibold text-ink mb-1">タイトル</label>
+          <input id="save-outfit-title" type="text" placeholder="例：休日のニットベスト・レイヤード" class="w-full px-3 py-2 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink focus:bg-surface" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-ink mb-1.5">シーンタグ</label>
+          <div id="save-outfit-tags" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex gap-1.5 mt-2">
+            <input id="save-outfit-custom-tag" type="text" placeholder="カスタムタグを追加" class="flex-1 px-3 py-1.5 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink" />
+            <button type="button" id="btn-add-custom-tag" class="px-3 py-1.5 rounded-sharp bg-ink text-surface text-[11px] font-semibold">追加</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-ink mb-1">メモ（任意）</label>
+          <input id="save-outfit-memo" type="text" placeholder="例：白Tをタックインしてバランス調整" class="w-full px-3 py-2 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink focus:bg-surface" />
+        </div>
+
+        <button id="btn-confirm-save-outfit" type="button" class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85 transition">
+          保存する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル4：コーデ詳細モーダル
+  ========================================================= -->
+  <div id="modal-outfit-detail" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/50">
+    <div class="bg-surface w-full max-w-[480px] rounded-t-panel sm:rounded-panel border border-hairline max-h-[92dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-hairline bg-base flex items-center justify-between">
+        <h3 id="outfit-detail-title" class="text-xs font-bold tracking-wide text-ink truncate">コーデ詳細</h3>
+        <button id="btn-close-outfit-detail" type="button" class="w-7 h-7 rounded-sharp bg-surface border border-hairline text-muted flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div id="outfit-detail-body" class="p-4 overflow-y-auto space-y-4 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル5：カレンダー日付詳細モーダル
+  ========================================================= -->
+  <div id="modal-cal-day" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/50">
+    <div class="bg-surface w-full max-w-[480px] rounded-t-panel sm:rounded-panel border border-hairline max-h-[92dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-hairline bg-base flex items-center justify-between">
+        <h3 id="cal-day-modal-title" class="text-xs font-bold tracking-wide text-ink">日付詳細</h3>
+        <button id="btn-close-cal-day" type="button" class="w-7 h-7 rounded-sharp bg-surface border border-hairline text-muted flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div id="cal-day-modal-body" class="p-4 overflow-y-auto space-y-4 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル6：カレンダー日付登録モーダル
+  ========================================================= -->
+  <div id="modal-save-calendar" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/50">
+    <div class="bg-surface w-full max-w-[480px] rounded-t-panel sm:rounded-panel border border-hairline p-4 space-y-3.5">
+      <div class="flex items-center justify-between border-b border-hairline pb-2.5">
+        <h3 class="text-xs font-bold tracking-wide text-ink">カレンダーに日付登録</h3>
+        <button id="btn-close-save-cal" type="button" class="w-7 h-7 rounded-sharp bg-base border border-hairline text-muted flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-semibold text-ink mb-1">日付</label>
+          <input id="cal-save-date" type="date" class="w-full px-3 py-2 rounded-sharp bg-base border border-hairline text-xs font-medium focus:outline-none focus:border-ink" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-ink mb-1">天気・気温（任意）</label>
+          <input id="cal-save-weather" type="text" placeholder="例：晴れ 18℃" class="w-full px-3 py-2 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-ink mb-1">ひとことメモ（任意）</label>
+          <input id="cal-save-memo" type="text" placeholder="例：カフェ・買い物" class="w-full px-3 py-2 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink" />
+        </div>
+        <button id="btn-confirm-save-cal" type="button" class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85 transition">
+          この日に登録する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル7：コーデ集からカレンダーへ選択モーダル
+  ========================================================= -->
+  <div id="modal-pick-favorite" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/50">
+    <div class="bg-surface w-full max-w-[480px] rounded-t-panel sm:rounded-panel border border-hairline max-h-[82dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-hairline bg-base flex items-center justify-between">
+        <h3 class="text-xs font-bold tracking-wide text-ink">コーデ集から選択</h3>
+        <button id="btn-close-pick-fav" type="button" class="w-7 h-7 rounded-sharp bg-surface border border-hairline text-muted flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div id="pick-fav-grid" class="p-4 overflow-y-auto grid grid-cols-2 gap-2.5 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル8：A案 vs B案 2画面比較モーダル
+  ========================================================= -->
+  <div id="modal-compare-ab" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/50">
+    <div class="bg-surface w-full max-w-[480px] rounded-t-panel sm:rounded-panel border border-hairline max-h-[92dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-hairline bg-base flex items-center justify-between">
+        <h3 class="text-xs font-bold tracking-wide text-ink">A案 vs B案 比較</h3>
+        <button id="btn-close-compare" type="button" class="w-7 h-7 rounded-sharp bg-surface border border-hairline text-muted flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3.5 flex-1">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="space-y-1.5 text-center">
+            <span class="inline-block px-2 py-0.5 rounded-sharp border border-ink text-ink text-[10px] font-semibold">A案（キープ）</span>
+            <div class="rounded-sharp border border-hairline bg-base overflow-hidden h-56 flex items-center justify-center">
+              <img id="compare-img-a" src="" alt="A案" class="w-full h-full object-contain" />
+            </div>
+          </div>
+          <div class="space-y-1.5 text-center">
+            <span class="inline-block px-2 py-0.5 rounded-sharp bg-ink text-surface text-[10px] font-semibold">B案（現在）</span>
+            <div class="rounded-sharp border border-ink bg-base overflow-hidden h-56 flex items-center justify-center">
+              <img id="compare-img-b" src="" alt="B案" class="w-full h-full object-contain" />
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-base rounded-sharp p-3 border border-hairline space-y-1">
+          <p class="text-[10px] font-semibold text-ink">差分リスト</p>
+          <div id="compare-diff-list" class="text-[11px] text-muted space-y-1"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-adopt-a" type="button" class="py-2.5 rounded-sharp border border-ink bg-surface text-ink text-xs font-semibold active:bg-subtle transition">A案に戻す</button>
+          <button id="btn-adopt-b" type="button" class="py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85 transition">B案を採用</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル9：リアル着画（Gemini連携）モーダル
+  ========================================================= -->
+  <div id="modal-gemini" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/50">
+    <div class="bg-surface w-full max-w-[480px] rounded-t-panel sm:rounded-panel border border-hairline max-h-[92dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-hairline bg-base flex items-center justify-between">
+        <h3 class="text-xs font-bold tracking-wide text-ink">リアル着画セット（Gemini連携）</h3>
+        <button id="btn-close-gemini" type="button" class="w-7 h-7 rounded-sharp bg-surface border border-hairline text-muted flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3.5 flex-1">
+        <div class="bg-base rounded-sharp p-3 border border-hairline text-[11px] text-ink space-y-1 leading-relaxed">
+          <p class="font-semibold">使い方（完全無料）</p>
+          <p>1. 下の参照シートPNGを保存</p>
+          <p>2. プロンプトをコピーして画像と一緒にGeminiチャットへ送信</p>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="text-[11px] font-semibold text-ink">1. 参照シート画像（本人＋選んだ服＋実寸）</span>
+          <div class="rounded-sharp overflow-hidden border border-hairline bg-base">
+            <img id="gemini-sheet-img" src="" alt="参照シート" class="w-full h-auto block" />
+          </div>
+          <button id="btn-download-gemini-sheet" type="button" class="w-full py-2.5 rounded-sharp bg-base border border-ink text-ink text-xs font-semibold active:bg-subtle transition">
+            参照シートPNGを保存
+          </button>
+        </div>
+
+        <div class="space-y-1.5">
+          <span class="text-[11px] font-semibold text-ink">2. 着用シミュレーション用プロンプト</span>
+          <textarea id="gemini-prompt-box" rows="6" readonly class="w-full p-3 rounded-sharp bg-base border border-hairline text-[11px] leading-relaxed text-ink focus:outline-none"></textarea>
+          <button id="btn-copy-gemini-prompt" type="button" class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85 transition">
+            プロンプトをコピー
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル10：マイ体型 ＆ 設定モーダル
+  ========================================================= -->
+  <div id="modal-profile" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/50">
+    <div class="bg-surface w-full max-w-[480px] rounded-t-panel sm:rounded-panel border border-hairline max-h-[92dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-hairline bg-base flex items-center justify-between">
+        <h3 class="text-xs font-bold tracking-wide text-ink">マイ体型・設定</h3>
+        <button id="btn-close-profile" type="button" class="w-7 h-7 rounded-sharp bg-surface border border-hairline text-muted flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-5 flex-1">
+
+        <!-- 全身写真登録 -->
+        <div class="space-y-2">
+          <h4 class="text-[11px] font-bold text-ink">全身写真（正面＝全身重ねベース）</h4>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div data-angle="front" class="body-photo-slot relative h-36 rounded-sharp border border-dashed border-hairline bg-base overflow-hidden flex flex-col items-center justify-center cursor-pointer">
+              <img id="prof-img-front" class="hidden w-full h-full object-cover" />
+              <span class="slot-ph text-[10px] font-medium text-muted text-center px-2">＋ 正面写真<br/>（全身重ねベース）</span>
+              <button type="button" data-del-angle="front" class="hidden absolute top-1.5 right-1.5 w-5 h-5 rounded-sharp bg-ink text-surface text-[10px] flex items-center justify-center">×</button>
+            </div>
+            <div data-angle="side" class="body-photo-slot relative h-36 rounded-sharp border border-dashed border-hairline bg-base overflow-hidden flex flex-col items-center justify-center cursor-pointer">
+              <img id="prof-img-side" class="hidden w-full h-full object-cover" />
+              <span class="slot-ph text-[10px] font-medium text-muted text-center px-2">＋ 横向き写真<br/>（AI採寸参照用）</span>
+              <button type="button" data-del-angle="side" class="hidden absolute top-1.5 right-1.5 w-5 h-5 rounded-sharp bg-ink text-surface text-[10px] flex items-center justify-center">×</button>
+            </div>
+          </div>
+          <input type="file" id="input-body-photo" accept="image/*" class="hidden" />
+        </div>
+
+        <!-- 体型サイズ入力 -->
+        <form id="form-profile" class="space-y-3">
+          <h4 class="text-[11px] font-bold text-ink">体型サイズ（実寸ガイド連動）</h4>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-medium text-muted mb-1">身長 (cm)</label>
+              <input id="prof-height" type="number" step="0.1" placeholder="168" class="w-full px-2.5 py-2 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-medium text-muted mb-1">体重 (kg)</label>
+              <input id="prof-weight" type="number" step="0.1" placeholder="55" class="w-full px-2.5 py-2 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-medium text-muted mb-1">肩幅 (cm)</label>
+              <input id="prof-shoulder" type="number" step="0.1" placeholder="44" class="w-full px-2.5 py-2 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-medium text-muted mb-1">ウエスト (cm)</label>
+              <input id="prof-waist" type="number" step="0.1" placeholder="72" class="w-full px-2.5 py-2 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-[10px] font-medium text-muted mb-1">股下 (cm)</label>
+              <input id="prof-inseam" type="number" step="0.1" placeholder="68" class="w-full px-2.5 py-2 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink" />
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85 transition">体型データを保存</button>
+        </form>
+
+        <!-- AIプロンプト連携 -->
+        <div class="space-y-2 pt-3 border-t border-hairline">
+          <h4 class="text-[11px] font-bold text-ink">AI連携プロンプト</h4>
+          <button id="btn-copy-measure-prompt" type="button" class="w-full py-2 px-3 rounded-sharp bg-base border border-ink text-ink text-[11px] font-medium active:bg-subtle transition">
+            AIざっくり採寸用プロンプトをコピー
+          </button>
+          <button id="btn-copy-all-items-prompt" type="button" class="w-full py-2 px-3 rounded-sharp bg-base border border-ink text-ink text-[11px] font-medium active:bg-subtle transition">
+            AIコーデ提案用に全服リストをコピー
+          </button>
+        </div>
+
+        <!-- 任意設定：写真AI自動入力用 Gemini APIキー -->
+        <div class="space-y-2 pt-3 border-t border-hairline">
+          <div class="flex items-center justify-between">
+            <h4 class="text-[11px] font-bold text-ink">写真AI自動入力用 Gemini APIキー</h4>
+            <span class="text-[9px] text-muted border border-hairline px-1.5 py-0.5 rounded-sharp">任意設定</span>
+          </div>
+          <p class="text-[10px] text-muted leading-relaxed">設定しなくても全基本機能・説明文からの寸法抽出はそのまま使えます。Google AI Studioの無料キーを登録すると「AIで写真から自動入力」が有効になります（端末内のみに保存）。</p>
+          <input id="prof-api-key" type="password" autocomplete="off" placeholder="AIzaSy..." class="w-full px-2.5 py-2 rounded-sharp bg-base border border-hairline text-xs focus:outline-none focus:border-ink" />
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-save-api-key" type="button" class="py-2 rounded-sharp bg-ink text-surface text-[11px] font-semibold active:opacity-85 transition">APIキーを保存</button>
+            <button id="btn-clear-api-key" type="button" class="py-2 rounded-sharp bg-base border border-hairline text-muted text-[11px] font-medium active:bg-subtle transition">キーを削除</button>
+          </div>
+        </div>
+
+        <!-- データ管理 -->
+        <div class="space-y-2 pt-3 border-t border-hairline">
+          <h4 class="text-[11px] font-bold text-ink">データ管理（IndexedDB）</h4>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-export-json" type="button" class="py-2 rounded-sharp bg-base border border-hairline text-ink text-[11px] font-medium active:bg-subtle">JSONバックアップ</button>
+            <button id="btn-import-json" type="button" class="py-2 rounded-sharp bg-base border border-hairline text-ink text-[11px] font-medium active:bg-subtle">JSON復元</button>
+            <input type="file" id="input-import-json" accept="application/json,.json" class="hidden" />
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btn-load-demo" type="button" class="py-2 rounded-sharp bg-base border border-hairline text-ink text-[11px] font-medium active:bg-subtle">サンプルデータ追加</button>
+            <button id="btn-reset-all" type="button" class="py-2 rounded-sharp bg-base border border-hairline text-muted text-[11px] font-medium active:bg-subtle">全データ初期化</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 汎用確認ダイアログ（alert/confirm不使用） -->
+  <div id="modal-confirm" class="fixed inset-0 z-[60] hidden items-center justify-center bg-ink/50 p-4">
+    <div class="bg-surface w-full max-w-xs rounded-panel border border-hairline p-4 space-y-4">
+      <h3 class="text-xs font-bold text-ink">確認</h3>
+      <p id="confirm-msg" class="text-xs text-muted leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-confirm-no" type="button" class="px-3 py-1.5 rounded-sharp bg-base border border-hairline text-[11px] font-medium text-muted">キャンセル</button>
+        <button id="btn-confirm-yes" type="button" class="px-3.5 py-1.5 rounded-sharp bg-ink text-surface text-[11px] font-semibold">実行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast-root" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-[70] pointer-events-none flex flex-col items-center gap-1.5 w-max max-w-[90vw]"></div>
+
+  <!-- =========================================================
+       アプリケーション JavaScript
+  ========================================================= -->
+  <script>
+    // =========================================================
+    // 1. 定数 ＆ アプリケーション状態
+    // =========================================================
+    const DB_NAME = 'ArchiveClosetDB_v2';
+    const DB_VER = 1;
+    const CATEGORIES = ['アウター', 'トップス', 'インナー', 'ボトムス', '靴', '小物'];
+    const DEFAULT_TAGS = ['普段使い', 'お出かけ', '雨の日', 'ちょい寒い日'];
+
+    const BASE_Z = {
+      '靴': 10,
+      'ボトムス': 20,
+      'インナー': 25,
+      'トップス': 30,
+      'アウター': 35,
+      '小物': 40
+    };
+
+    const state = {
+      activeTab: 'dressup',
+      items: [],
+      outfits: [],
+      calendarMap: {},
+      profile: {
+        height: '168', weight: '55', shoulder: '44', waist: '72', inseam: '68',
+        photos: { front: '', side: '' },
+        apiKey: ''
+      },
+      // 着せ替えキャンバス状態
+      stageMode: 'clothes', // 'clothes' | 'person'
+      stageBg: 'white',     // 'white' | 'gray' | 'dark'
+      showRuler: false,
+      worn: { 'アウター': null, 'トップス': null, 'インナー': null, 'ボトムス': null, '靴': null, '小物': null },
+      styles: {
+        topTuck: false,
+        innerTuck: false,
+        outerOpen: true,
+        bottomRoll: false
+      },
+      transforms: {}, // { cat: { x, y, scale, rot, zOffset } }
+      selectedStageCat: null,
+      planA: null,
+      // ピッカーフィルタ
+      pickerCat: 'すべて',
+      pickerSeason: 'すべて',
+      pickerHideLaundry: true,
+      pickerShowWishlist: false,
+      // コーデ集フィルタ
+      outfitTagFilter: 'すべて',
+      // カレンダー状態
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth(),
+      calSelectedDate: toDateKey(new Date()),
+      // クローゼットフィルタ
+      closetStatus: 'owned',
+      closetCat: 'すべて',
+      closetSeason: 'すべて',
+      closetSort: 'newest'
+    };
+
+    let db = null;
+
+    // =========================================================
+    // 2. IndexedDB 永続化層
+    // =========================================================
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VER);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('items')) d.createObjectStore('items', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('outfits')) d.createObjectStore('outfits', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('calendarLogs')) d.createObjectStore('calendarLogs', { keyPath: 'date' });
+          if (!d.objectStoreNames.contains('profile')) d.createObjectStore('profile', { keyPath: 'key' });
+        };
+        req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+        req.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function dbGetAll(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    function dbPut(storeName, obj) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(obj);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+    function dbDelete(storeName, key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+    function dbClear(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function loadAllFromDB() {
+      const [items, outfits, cals, profs] = await Promise.all([
+        dbGetAll('items'),
+        dbGetAll('outfits'),
+        dbGetAll('calendarLogs'),
+        dbGetAll('profile')
+      ]);
+      state.items = items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      state.outfits = outfits.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      state.calendarMap = {};
+      cals.forEach(c => { state.calendarMap[c.date] = c; });
+      const mainProf = profs.find(p => p.key === 'main');
+      if (mainProf && mainProf.data) {
+        state.profile = { ...state.profile, ...mainProf.data, photos: { front: '', side: '', ...(mainProf.data.photos || {}) } };
+      }
+    }
+
+    // =========================================================
+    // 3. ユーティリティ
+    // =========================================================
+    function toDateKey(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function showToast(msg) {
+      const root = document.getElementById('toast-root');
+      const el = document.createElement('div');
+      el.className = 'toast-anim bg-ink text-surface text-[11px] font-medium px-4 py-2 rounded-sharp border border-ink';
+      el.textContent = msg;
+      root.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.16s';
+        setTimeout(() => el.remove(), 180);
+      }, 2100);
+    }
+
+    let confirmResolver = null;
+    function askConfirm(msg) {
+      document.getElementById('confirm-msg').textContent = msg;
+      const m = document.getElementById('modal-confirm');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      return new Promise(res => { confirmResolver = res; });
+    }
+    document.getElementById('btn-confirm-no').addEventListener('click', () => {
+      const m = document.getElementById('modal-confirm');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      if (confirmResolver) confirmResolver(false);
+    });
+    document.getElementById('btn-confirm-yes').addEventListener('click', () => {
+      const m = document.getElementById('modal-confirm');
+      m.classList.add('hidden'); m.classList.remove('flex');
+      if (confirmResolver) confirmResolver(true);
+    });
+
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('クリップボードにコピーしました');
+      } catch {
+        showToast('コピーに失敗しました');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function formatDims(item) {
+      if (!item || !item.dims) return [];
+      const d = item.dims;
+      const a = [];
+      if (d.length) a.push(`着丈${d.length}`);
+      if (d.width) a.push(`身幅${d.width}`);
+      if (d.shoulder) a.push(`肩幅${d.shoulder}`);
+      if (d.waist) a.push(`W${d.waist}`);
+      if (d.inseam) a.push(`股下${d.inseam}`);
+      if (d.thigh) a.push(`わたり${d.thigh}`);
+      if (d.hem) a.push(`裾${d.hem}`);
+      return a;
+    }
+
+    function compressPhotoFile(file, maxDim = 900) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+              else { w = Math.round(w * maxDim / h); h = maxDim; }
+            }
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/webp', 0.86));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadImg(src) {
+      return new Promise((resolve) => {
+        if (!src) return resolve(null);
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    }
+
+    function getItemWearStats(itemId) {
+      let count = 0;
+      let lastDate = null;
+      Object.values(state.calendarMap).forEach(rec => {
+        if (rec.itemsMap && Object.values(rec.itemsMap).includes(itemId)) {
+          count++;
+          if (!lastDate || rec.date > lastDate) lastDate = rec.date;
+        }
+      });
+      return { count, lastDate };
+    }
+
+    // =========================================================
+    // 4. タブ切り替え
+    // =========================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['dressup', 'outfits', 'calendar', 'closet'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('text-ink', active);
+        btn.classList.toggle('text-muted', !active);
+        const lbl = btn.querySelector('span');
+        lbl.classList.toggle('font-semibold', active);
+        lbl.classList.toggle('font-medium', !active);
+      });
+      if (tab === 'outfits') renderOutfitsGallery();
+      if (tab === 'calendar') renderCalendar();
+      if (tab === 'closet') renderCloset();
+      if (tab === 'dressup') { renderStage(); renderPicker(); }
+    }
+
+    document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // =========================================================
+    // 5. タブ1：リアルタイム着せ替えキャンバス（2本指ピンチ＆回転対応）
+    // =========================================================
+    function getBodyMetrics() {
+      const bodyH = parseFloat(state.profile.height) || 168;
+      const bodyInseam = parseFloat(state.profile.inseam) || Math.round(bodyH * 0.42);
+      const pxPerCm = 320 / bodyH;
+      const shoulderY = 18 + Math.round((bodyH * 0.175) * pxPerCm);
+      const waistY = 18 + Math.round((bodyH - bodyInseam - 16) * pxPerCm);
+      const hipY = 18 + Math.round((bodyH - bodyInseam) * pxPerCm);
+      const ankleY = 330;
+      return { bodyH, bodyInseam, pxPerCm, shoulderY, waistY, hipY, ankleY };
+    }
+
+    function computeDefaultLayout(cat, item) {
+      const { bodyInseam, pxPerCm, shoulderY, waistY } = getBodyMetrics();
+      const d = (item && item.dims) ? item.dims : {};
+      let heightPx = 112;
+      let topPx = shoulderY;
+
+      if (cat === 'アウター' || cat === 'トップス' || cat === 'インナー') {
+        const lenCm = parseFloat(d.length) || (cat === 'アウター' ? 65 : cat === 'トップス' ? 64 : 66);
+        heightPx = Math.max(70, Math.min(188, Math.round(lenCm * pxPerCm)));
+        topPx = shoulderY - (cat === 'アウター' ? 3 : 0);
+      } else if (cat === 'ボトムス') {
+        const insCm = parseFloat(d.inseam) || bodyInseam;
+        const totalLenCm = insCm + 24;
+        heightPx = Math.max(100, Math.min(206, Math.round(totalLenCm * pxPerCm)));
+        if (state.styles.bottomRoll) heightPx = Math.round(heightPx * 0.92);
+        topPx = waistY - 8;
+      } else if (cat === '靴') {
+        heightPx = 46;
+        topPx = 304;
+      } else if (cat === '小物') {
+        heightPx = 42;
+        topPx = 14;
+      }
+      return { top: topPx, height: heightPx };
+    }
+
+    function getEffectiveZ(cat) {
+      const tr = state.transforms[cat] || {};
+      let z = BASE_Z[cat] + (tr.zOffset || 0);
+      if (cat === 'トップス' && state.styles.topTuck) z = 18 + (tr.zOffset || 0);
+      if (cat === 'インナー' && state.styles.innerTuck) z = 16 + (tr.zOffset || 0);
+      return z;
+    }
+
+    function renderRuler() {
+      const overlay = document.getElementById('stage-ruler-overlay');
+      overlay.classList.toggle('hidden', !state.showRuler);
+      if (!state.showRuler) return;
+
+      const { bodyH, bodyInseam, shoulderY, waistY, hipY, ankleY } = getBodyMetrics();
+      const lines = [
+        { label: `身長 ${bodyH}cm`, y: 18 },
+        { label: '肩ライン', y: shoulderY },
+        { label: 'ウエスト', y: waistY },
+        { label: `ヒップ / 股下 ${bodyInseam}cm`, y: hipY },
+        { label: 'くるぶし', y: ankleY }
+      ];
+      const isDark = state.stageBg === 'dark';
+      const borderCls = isDark ? 'border-white/30' : 'border-ink/25';
+
+      overlay.innerHTML = lines.map(l => `
+        <div style="top:${l.y}px" class="absolute left-0 right-0 border-t border-dashed ${borderCls} flex items-center">
+          <span class="bg-base/95 text-[9px] font-medium text-muted px-1.5 py-0.5 border-y border-r border-hairline">${l.label}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderStage() {
+      const stageEl = document.getElementById('dressup-stage');
+      stageEl.classList.remove('stage-bg-white', 'stage-bg-gray', 'stage-bg-dark');
+      stageEl.classList.add(`stage-bg-${state.stageBg}`);
+
+      const layersEl = document.getElementById('stage-layers');
+      const personBg = document.getElementById('stage-person-bg');
+      const mannequin = document.getElementById('stage-mannequin-svg');
+
+      if (state.stageMode === 'person' && state.profile.photos.front) {
+        personBg.src = state.profile.photos.front;
+        personBg.classList.remove('hidden');
+        mannequin.classList.add('hidden');
+      } else {
+        personBg.classList.add('hidden');
+        mannequin.classList.remove('hidden');
+      }
+
+      renderRuler();
+
+      const wornCats = CATEGORIES.filter(c => state.worn[c]);
+      document.getElementById('stage-empty-hint').classList.toggle('hidden', wornCats.length > 0);
+
+      layersEl.innerHTML = '';
+      const { waistY } = getBodyMetrics();
+
+      wornCats.forEach(cat => {
+        const item = state.items.find(i => i.id === state.worn[cat]);
+        if (!item) return;
+
+        const def = computeDefaultLayout(cat, item);
+        const tr = state.transforms[cat] || { x: 0, y: 0, scale: 1, rot: 0, zOffset: 0 };
+        const z = getEffectiveZ(cat);
+
+        // タックインクリップ処理
+        let clipStyle = '';
+        const actualTop = def.top + tr.y;
+        const actualH = def.height * tr.scale;
+        if ((cat === 'トップス' && state.styles.topTuck) || (cat === 'インナー' && state.styles.innerTuck)) {
+          const bottomY = actualTop + actualH;
+          if (bottomY > waistY) {
+            const cutPx = Math.min(actualH - 20, bottomY - waistY);
+            const cutPct = Math.max(0, Math.round((cutPx / actualH) * 100));
+            clipStyle = `clip-path: inset(0 0 ${cutPct}% 0);`;
+          }
+        }
+
+        const wrap = document.createElement('div');
+        wrap.dataset.stageCat = cat;
+        wrap.className = `stage-item ${state.selectedStageCat === cat ? 'is-selected' : ''}`;
+        wrap.style.left = '50%';
+        wrap.style.top = `${def.top}px`;
+        wrap.style.height = `${def.height}px`;
+        wrap.style.zIndex = z;
+        wrap.style.transform = `translate(calc(-50% + ${tr.x}px), ${tr.y}px) scale(${tr.scale}) rotate(${tr.rot || 0}deg)`;
+
+        if (cat === 'アウター' && state.styles.outerOpen) {
+          wrap.classList.add('flex', 'items-center', 'justify-center');
+          const leftHalf = document.createElement('img');
+          leftHalf.src = item.photo;
+          leftHalf.draggable = false;
+          leftHalf.className = 'h-full w-auto max-w-[240px] object-contain pointer-events-none block';
+          leftHalf.style.cssText = 'clip-path: inset(0 51% 0 0); transform: translateX(-3px);';
+
+          const rightHalf = document.createElement('img');
+          rightHalf.src = item.photo;
+          rightHalf.draggable = false;
+          rightHalf.className = 'h-full w-auto max-w-[240px] object-contain pointer-events-none block -ml-[100%]';
+          rightHalf.style.cssText = 'clip-path: inset(0 0 0 51%); transform: translateX(3px);';
+
+          wrap.appendChild(leftHalf);
+          wrap.appendChild(rightHalf);
+        } else {
+          const img = document.createElement('img');
+          img.src = item.photo;
+          img.alt = item.name || cat;
+          img.draggable = false;
+          img.className = 'h-full w-auto max-w-[240px] object-contain pointer-events-none block';
+          if (clipStyle) img.style.cssText = clipStyle;
+          wrap.appendChild(img);
+
+          // ボトムス・ロールアップ時の裾折り返しライン表現
+          if (cat === 'ボトムス' && state.styles.bottomRoll) {
+            const cuff = document.createElement('div');
+            cuff.className = 'absolute bottom-0 left-[18%] right-[18%] h-1.5 border-t border-b border-ink/40 bg-base/50 pointer-events-none';
+            wrap.appendChild(cuff);
+          }
+        }
+
+        layersEl.appendChild(wrap);
+      });
+
+      renderLayerChips();
+      renderDynamicStylingBar();
+      updateSelectedControlBar();
+    }
+
+    // マルチタッチ（1本指ドラッグ ＆ 2本指ピンチ拡大・回転）管理
+    const stagePointers = new Map();
+    let gestureState = null;
+
+    const stageEl = document.getElementById('dressup-stage');
+    stageEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('#btn-stage-clear')) return;
+      stageEl.setPointerCapture(e.pointerId);
+      stagePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      const itemEl = e.target.closest('.stage-item');
+      if (stagePointers.size === 1) {
+        if (itemEl) {
+          const cat = itemEl.dataset.stageCat;
+          state.selectedStageCat = cat;
+          if (!state.transforms[cat]) state.transforms[cat] = { x: 0, y: 0, scale: 1, rot: 0, zOffset: 0 };
+          gestureState = {
+            mode: 'drag',
+            cat,
+            startX: e.clientX,
+            startY: e.clientY,
+            origX: state.transforms[cat].x,
+            origY: state.transforms[cat].y
+          };
+          document.querySelectorAll('.stage-item').forEach(n => n.classList.toggle('is-selected', n.dataset.stageCat === cat));
+          renderLayerChips();
+          updateSelectedControlBar();
+        } else {
+          state.selectedStageCat = null;
+          gestureState = null;
+          renderStage();
+        }
+      } else if (stagePointers.size === 2 && state.selectedStageCat) {
+        const pts = Array.from(stagePointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const angle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180 / Math.PI;
+        const cat = state.selectedStageCat;
+        if (!state.transforms[cat]) state.transforms[cat] = { x: 0, y: 0, scale: 1, rot: 0, zOffset: 0 };
+        gestureState = {
+          mode: 'pinch',
+          cat,
+          startDist: Math.max(10, dist),
+          startAngle: angle,
+          origScale: state.transforms[cat].scale || 1,
+          origRot: state.transforms[cat].rot || 0
+        };
+      }
+    });
+
+    stageEl.addEventListener('pointermove', (e) => {
+      if (!stagePointers.has(e.pointerId) || !gestureState) return;
+      stagePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const cat = gestureState.cat;
+      const tr = state.transforms[cat];
+      const node = stageEl.querySelector(`.stage-item[data-stage-cat="${cat}"]`);
+      if (!tr || !node) return;
+
+      if (gestureState.mode === 'drag' && stagePointers.size === 1) {
+        tr.x = gestureState.origX + (e.clientX - gestureState.startX);
+        tr.y = gestureState.origY + (e.clientY - gestureState.startY);
+        node.style.transform = `translate(calc(-50% + ${tr.x}px), ${tr.y}px) scale(${tr.scale}) rotate(${tr.rot || 0}deg)`;
+      } else if (gestureState.mode === 'pinch' && stagePointers.size === 2) {
+        const pts = Array.from(stagePointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        const angle = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) * 180 / Math.PI;
+        tr.scale = Math.max(0.45, Math.min(2.0, gestureState.origScale * (dist / gestureState.startDist)));
+        tr.rot = Math.max(-35, Math.min(35, gestureState.origRot + (angle - gestureState.startAngle)));
+        node.style.transform = `translate(calc(-50% + ${tr.x}px), ${tr.y}px) scale(${tr.scale}) rotate(${tr.rot}deg)`;
+      }
+    });
+
+    function handleStagePointerEnd(e) {
+      stagePointers.delete(e.pointerId);
+      if (stageEl.hasPointerCapture(e.pointerId)) stageEl.releasePointerCapture(e.pointerId);
+      if (stagePointers.size === 0) {
+        if (gestureState) renderStage();
+        gestureState = null;
+      }
+    }
+    stageEl.addEventListener('pointerup', handleStagePointerEnd);
+    stageEl.addEventListener('pointercancel', handleStagePointerEnd);
+
+    // レイヤー順序ミニチップバー描画
+    function renderLayerChips() {
+      const bar = document.getElementById('layer-chips-bar');
+      const wornCats = CATEGORIES.filter(c => state.worn[c]).sort((a, b) => getEffectiveZ(b) - getEffectiveZ(a));
+      if (wornCats.length === 0) {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      bar.innerHTML = `<span class="text-[9px] text-muted shrink-0">前面</span>` + wornCats.map(cat => {
+        const active = state.selectedStageCat === cat;
+        return `<button type="button" data-chip-cat="${cat}" class="shrink-0 px-2 py-0.5 rounded-sharp text-[10px] border transition ${active ? 'bg-ink text-surface border-ink font-semibold' : 'bg-surface text-ink border-hairline font-medium'}">${cat}</button>`;
+      }).join('');
+
+      bar.querySelectorAll('[data-chip-cat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedStageCat = (state.selectedStageCat === btn.dataset.chipCat) ? null : btn.dataset.chipCat;
+          renderStage();
+        });
+      });
+    }
+
+    // 選択中アイテムのコンパクト操作バー
+    function updateSelectedControlBar() {
+      const bar = document.getElementById('stage-item-controls');
+      const cat = state.selectedStageCat;
+      if (!cat || !state.worn[cat]) {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      const item = state.items.find(i => i.id === state.worn[cat]);
+      document.getElementById('stage-selected-label').textContent = item?.name || cat;
+    }
+
+    document.getElementById('btn-layer-up').addEventListener('click', () => {
+      const cat = state.selectedStageCat;
+      if (!cat) return;
+      if (!state.transforms[cat]) state.transforms[cat] = { x: 0, y: 0, scale: 1, rot: 0, zOffset: 0 };
+      state.transforms[cat].zOffset = (state.transforms[cat].zOffset || 0) + 5;
+      renderStage();
+    });
+    document.getElementById('btn-layer-down').addEventListener('click', () => {
+      const cat = state.selectedStageCat;
+      if (!cat) return;
+      if (!state.transforms[cat]) state.transforms[cat] = { x: 0, y: 0, scale: 1, rot: 0, zOffset: 0 };
+      state.transforms[cat].zOffset = (state.transforms[cat].zOffset || 0) - 5;
+      renderStage();
+    });
+    document.getElementById('btn-layer-reset').addEventListener('click', () => {
+      const cat = state.selectedStageCat;
+      if (!cat) return;
+      state.transforms[cat] = { x: 0, y: 0, scale: 1, rot: 0, zOffset: 0 };
+      renderStage();
+    });
+    document.getElementById('btn-layer-remove').addEventListener('click', () => {
+      const cat = state.selectedStageCat;
+      if (!cat) return;
+      state.worn[cat] = null;
+      delete state.transforms[cat];
+      state.selectedStageCat = null;
+      renderStage();
+      renderPicker();
+    });
+    document.getElementById('btn-layer-done').addEventListener('click', () => {
+      state.selectedStageCat = null;
+      renderStage();
+    });
+
+    // 動的連動する着方指定バー
+    function renderDynamicStylingBar() {
+      const bar = document.getElementById('styling-bar');
+      const btns = [];
+
+      if (state.worn['トップス']) {
+        btns.push({
+          key: 'topTuck',
+          label: `トップス: ${state.styles.topTuck ? 'タックイン' : 'タックアウト'}`,
+          active: state.styles.topTuck
+        });
+      }
+      if (state.worn['インナー']) {
+        btns.push({
+          key: 'innerTuck',
+          label: `インナー: ${state.styles.innerTuck ? 'タックイン' : 'タックアウト'}`,
+          active: state.styles.innerTuck
+        });
+      }
+      if (state.worn['アウター']) {
+        btns.push({
+          key: 'outerOpen',
+          label: `アウター: ${state.styles.outerOpen ? '前開き' : '前閉め'}`,
+          active: !state.styles.outerOpen
+        });
+      }
+      if (state.worn['ボトムス']) {
+        btns.push({
+          key: 'bottomRoll',
+          label: `ボトムス: ${state.styles.bottomRoll ? 'ロールアップ' : 'フルレングス'}`,
+          active: state.styles.bottomRoll
+        });
+      }
+
+      if (btns.length === 0) {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      bar.innerHTML = btns.map(b => `
+        <button type="button" data-style-key="${b.key}" class="shrink-0 px-2.5 py-1 rounded-sharp text-[10px] font-medium border transition ${b.active ? 'bg-ink text-surface border-ink' : 'bg-surface text-ink border-hairline'}">
+          ${b.label}
+        </button>
+      `).join('');
+
+      bar.querySelectorAll('[data-style-key]').forEach(el => {
+        el.addEventListener('click', () => {
+          const k = el.dataset.styleKey;
+          state.styles[k] = !state.styles[k];
+          renderStage();
+        });
+      });
+    }
+
+    // 上部コントロールイベント
+    document.querySelectorAll('.stage-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.stageMode;
+        if (mode === 'person' && !state.profile.photos.front) {
+          showToast('右上のマイ体型から正面写真を登録できます');
+        }
+        state.stageMode = mode;
+        document.querySelectorAll('.stage-mode-btn').forEach(b => {
+          const active = b.dataset.stageMode === mode;
+          b.className = `stage-mode-btn px-2.5 py-1 rounded-sharp text-[10px] transition ${active ? 'font-semibold bg-ink text-surface' : 'font-medium text-muted'}`;
+        });
+        renderStage();
+      });
+    });
+
+    document.querySelectorAll('.stage-bg-dot').forEach(dot => {
+      dot.addEventListener('click', () => {
+        state.stageBg = dot.dataset.stageBg;
+        document.querySelectorAll('.stage-bg-dot').forEach(d => {
+          const on = d.dataset.stageBg === state.stageBg;
+          d.classList.toggle('ring-1', on);
+          d.classList.toggle('ring-ink', on);
+          d.classList.toggle('ring-offset-1', on);
+          d.classList.toggle('border-ink', on);
+        });
+        renderStage();
+      });
+    });
+
+    document.getElementById('btn-toggle-ruler').addEventListener('click', (e) => {
+      state.showRuler = !state.showRuler;
+      e.currentTarget.className = `px-2 py-1 rounded-sharp border text-[10px] font-medium flex items-center gap-1 transition ${state.showRuler ? 'bg-ink text-surface border-ink' : 'bg-surface text-muted border-hairline'}`;
+      renderRuler();
+    });
+
+    document.getElementById('btn-stage-clear').addEventListener('click', () => {
+      CATEGORIES.forEach(c => state.worn[c] = null);
+      state.transforms = {};
+      state.selectedStageCat = null;
+      renderStage();
+      renderPicker();
+    });
+
+    // キャンバススナップショット生成（PNG）
+    async function captureStageSnapshot() {
+      const W = 480, H = 712;
+      const scaleF = 2;
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = state.stageBg === 'dark' ? '#262626' : (state.stageBg === 'gray' ? '#EAEAE6' : '#FFFFFF');
+      ctx.fillRect(0, 0, W, H);
+
+      if (state.stageMode === 'person' && state.profile.photos.front) {
+        const bgImg = await loadImg(state.profile.photos.front);
+        if (bgImg) {
+          const r = Math.min(W / bgImg.width, H / bgImg.height);
+          const dw = bgImg.width * r, dh = bgImg.height * r;
+          ctx.drawImage(bgImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        }
+      }
+
+      const { waistY } = getBodyMetrics();
+      const waistLineY = waistY * scaleF;
+
+      const entries = CATEGORIES.filter(cat => state.worn[cat]).map(cat => {
+        const item = state.items.find(i => i.id === state.worn[cat]);
+        const tr = state.transforms[cat] || { x: 0, y: 0, scale: 1, rot: 0, zOffset: 0 };
+        return { cat, item, tr, z: getEffectiveZ(cat) };
+      }).filter(e => e.item).sort((a, b) => a.z - b.z);
+
+      for (const { cat, item, tr } of entries) {
+        const img = await loadImg(item.photo);
+        if (!img) continue;
+        const def = computeDefaultLayout(cat, item);
+        const hPx = def.height * scaleF * tr.scale;
+        const wPx = (img.width / img.height) * hPx;
+        const cx = W / 2 + tr.x * scaleF;
+        const topY = (def.top + tr.y) * scaleF;
+        const cy = topY + hPx / 2;
+
+        ctx.save();
+        if ((cat === 'トップス' && state.styles.topTuck) || (cat === 'インナー' && state.styles.innerTuck)) {
+          ctx.beginPath();
+          ctx.rect(0, 0, W, Math.max(topY + 40, waistLineY));
+          ctx.clip();
+        }
+        ctx.translate(cx, cy);
+        ctx.rotate((tr.rot || 0) * Math.PI / 180);
+        if (cat === 'アウター' && state.styles.outerOpen) {
+          ctx.drawImage(img, 0, 0, img.width * 0.49, img.height, -wPx / 2 - 6, -hPx / 2, wPx * 0.49, hPx);
+          ctx.drawImage(img, img.width * 0.51, 0, img.width * 0.49, img.height, 6, -hPx / 2, wPx * 0.49, hPx);
+        } else {
+          ctx.drawImage(img, -wPx / 2, -hPx / 2, wPx, hPx);
+        }
+        ctx.restore();
+      }
+      return c.toDataURL('image/png');
+    }
+
+    // PNG保存ボタン
+    document.getElementById('btn-export-png').addEventListener('click', async () => {
+      if (!CATEGORIES.some(c => state.worn[c])) { showToast('アイテムを選択してください'); return; }
+      const pngUrl = await captureStageSnapshot();
+      const a = document.createElement('a');
+      a.href = pngUrl;
+      a.download = `archive-coord-${Date.now()}.png`;
+      a.click();
+      showToast('コーデ画像をPNGで保存しました');
+    });
+
+    // ガチャ（ランダム提案）
+    document.getElementById('btn-gacha').addEventListener('click', () => {
+      const pool = state.items.filter(i => i.status !== 'wishlist' && !i.inLaundry);
+      if (pool.length === 0) { showToast('手持ちのアイテムがありません'); return; }
+      CATEGORIES.forEach(c => state.worn[c] = null);
+      state.transforms = {};
+      ['ボトムス', 'トップス', 'インナー', 'アウター', '靴', '小物'].forEach(cat => {
+        const list = pool.filter(i => i.category === cat);
+        if (list.length === 0) return;
+        if ((cat === 'アウター' || cat === '小物') && Math.random() < 0.35) return;
+        state.worn[cat] = list[Math.floor(Math.random() * list.length)].id;
+      });
+      renderStage();
+      renderPicker();
+      showToast('ランダムコーデを生成しました');
+    });
+
+    // 下半分：服ピッカー描画
+    function renderPicker() {
+      const tabsEl = document.getElementById('picker-cat-tabs');
+      tabsEl.innerHTML = ['すべて', ...CATEGORIES].map(c => {
+        const active = state.pickerCat === c;
+        return `<button type="button" data-pcat="${c}" class="shrink-0 px-2.5 py-1 rounded-sharp text-[10px] font-medium border transition ${active ? 'bg-ink text-surface border-ink font-semibold' : 'bg-surface border-hairline text-muted'}">${c}</button>`;
+      }).join('');
+      tabsEl.querySelectorAll('[data-pcat]').forEach(b => {
+        b.addEventListener('click', () => { state.pickerCat = b.dataset.pcat; renderPicker(); });
+      });
+
+      const grid = document.getElementById('picker-grid');
+
+      // アイテム0件時のEmpty State
+      if (state.items.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-3 py-8 px-4 text-center space-y-3 bg-surface border border-hairline rounded-panel">
+            <p class="text-xs font-semibold text-ink">クローゼットはまだ空です</p>
+            <p class="text-[10px] text-muted">サンプルを読み込むか、最初の1着を登録してください</p>
+            <div class="flex flex-col gap-2 pt-1">
+              <button type="button" id="btn-empty-picker-demo" class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85">サンプルクローゼットを読み込む</button>
+              <button type="button" id="btn-empty-picker-add" class="w-full py-2 rounded-sharp bg-base border border-ink text-ink text-xs font-semibold active:bg-subtle">最初の服を登録する</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('btn-empty-picker-demo').addEventListener('click', loadDemoData);
+        document.getElementById('btn-empty-picker-add').addEventListener('click', () => openItemEditor(null));
+        return;
+      }
+
+      const list = state.items.filter(item => {
+        if (!state.pickerShowWishlist && item.status === 'wishlist') return false;
+        if (state.pickerHideLaundry && item.inLaundry) return false;
+        if (state.pickerCat !== 'すべて' && item.category !== state.pickerCat) return false;
+        if (state.pickerSeason !== 'すべて' && !(item.seasons || []).includes(state.pickerSeason)) return false;
+        return true;
+      });
+
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-3 py-8 text-center text-[11px] text-muted bg-surface border border-hairline rounded-sharp">条件に一致するアイテムがありません</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(item => {
+        const isWorn = state.worn[item.category] === item.id;
+        return `
+          <button type="button" data-wear-id="${item.id}" class="relative rounded-sharp bg-surface border ${isWorn ? 'border-ink ring-1 ring-ink' : 'border-hairline'} p-1.5 flex flex-col items-center active:bg-subtle transition">
+            <div class="w-full h-20 flex items-center justify-center overflow-hidden bg-base/40">
+              <img src="${item.photo}" alt="${item.name || ''}" class="max-h-full max-w-full object-contain" />
+            </div>
+            <p class="text-[10px] font-medium text-ink truncate w-full mt-1 text-center">${item.name || item.category}</p>
+            ${isWorn ? `<span class="absolute top-1 right-1 w-4 h-4 bg-ink text-surface flex items-center justify-center"><svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg></span>` : ''}
+            ${item.status === 'wishlist' ? `<span class="absolute top-1 left-1 px-1 py-0.2 bg-surface border border-ink text-ink text-[8px] font-medium">検討中</span>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-wear-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = state.items.find(i => i.id === btn.dataset.wearId);
+          if (!item) return;
+          state.worn[item.category] = (state.worn[item.category] === item.id) ? null : item.id;
+          renderStage();
+          renderPicker();
+        });
+      });
+    }
+
+    document.getElementById('picker-season-select').addEventListener('change', (e) => { state.pickerSeason = e.target.value; renderPicker(); });
+    document.getElementById('picker-hide-laundry').addEventListener('click', (e) => {
+      state.pickerHideLaundry = !state.pickerHideLaundry;
+      e.currentTarget.className = `shrink-0 px-2.5 py-1 rounded-sharp text-[10px] font-medium border transition ${state.pickerHideLaundry ? 'bg-ink text-surface border-ink' : 'bg-surface border-hairline text-muted'}`;
+      renderPicker();
+    });
+    document.getElementById('picker-show-wishlist').addEventListener('click', (e) => {
+      state.pickerShowWishlist = !state.pickerShowWishlist;
+      e.currentTarget.className = `shrink-0 px-2.5 py-1 rounded-sharp text-[10px] font-medium border transition ${state.pickerShowWishlist ? 'bg-ink text-surface border-ink' : 'bg-surface border-hairline text-muted'}`;
+      renderPicker();
+    });
+
+    // =========================================================
+    // 6. A案キープ ＆ A/B比較
+    // =========================================================
+    document.getElementById('btn-keep-plan-a').addEventListener('click', async () => {
+      if (!CATEGORIES.some(c => state.worn[c])) { showToast('先にアイテムを着用してください'); return; }
+      const snap = await captureStageSnapshot();
+      state.planA = {
+        worn: { ...state.worn },
+        styles: { ...state.styles },
+        transforms: JSON.parse(JSON.stringify(state.transforms)),
+        snapshot: snap
+      };
+      const cmpBtn = document.getElementById('btn-compare-ab');
+      cmpBtn.disabled = false;
+      cmpBtn.classList.remove('text-muted');
+      cmpBtn.classList.add('text-ink', 'border-ink', 'font-semibold');
+      showToast('A案をキープしました');
+    });
+
+    document.getElementById('btn-compare-ab').addEventListener('click', async () => {
+      if (!state.planA) return;
+      const snapB = await captureStageSnapshot();
+      document.getElementById('compare-img-a').src = state.planA.snapshot;
+      document.getElementById('compare-img-b').src = snapB;
+
+      const diffs = [];
+      CATEGORIES.forEach(cat => {
+        const idA = state.planA.worn[cat];
+        const idB = state.worn[cat];
+        if (idA !== idB) {
+          const nA = state.items.find(i => i.id === idA)?.name || 'なし';
+          const nB = state.items.find(i => i.id === idB)?.name || 'なし';
+          diffs.push(`<div><span class="font-semibold text-ink">[${cat}]</span> ${nA} → <span class="font-semibold text-ink">${nB}</span></div>`);
+        }
+      });
+      document.getElementById('compare-diff-list').innerHTML = diffs.length ? diffs.join('') : '<div>着用アイテムは同一です（着方・配置の差分）</div>';
+
+      const m = document.getElementById('modal-compare-ab');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    });
+
+    document.getElementById('btn-close-compare').addEventListener('click', () => {
+      document.getElementById('modal-compare-ab').classList.add('hidden');
+      document.getElementById('modal-compare-ab').classList.remove('flex');
+    });
+    document.getElementById('btn-adopt-a').addEventListener('click', () => {
+      if (!state.planA) return;
+      state.worn = { ...state.planA.worn };
+      state.styles = { ...state.planA.styles };
+      state.transforms = JSON.parse(JSON.stringify(state.planA.transforms));
+      document.getElementById('modal-compare-ab').classList.add('hidden');
+      document.getElementById('modal-compare-ab').classList.remove('flex');
+      renderStage(); renderPicker();
+      showToast('A案を復元しました');
+    });
+    document.getElementById('btn-adopt-b').addEventListener('click', () => {
+      document.getElementById('modal-compare-ab').classList.add('hidden');
+      document.getElementById('modal-compare-ab').classList.remove('flex');
+      showToast('B案を採用しました');
+    });
+
+    // =========================================================
+    // 7. リアル着画（Gemini連携）モーダル
+    // =========================================================
+    document.getElementById('btn-open-gemini').addEventListener('click', async () => {
+      const entries = CATEGORIES.map(cat => ({ cat, item: state.items.find(i => i.id === state.worn[cat]) })).filter(e => e.item);
+      if (entries.length === 0) { showToast('アイテムを1着以上選択してください'); return; }
+
+      const cards = [];
+      if (state.profile.photos.front) {
+        cards.push({ title: 'MODEL (本人)', sub: `身長 ${state.profile.height || '-'}cm`, photo: state.profile.photos.front, dark: true });
+      }
+      entries.forEach(({ cat, item }) => {
+        cards.push({ title: `[${cat}] ${item.name || ''}`, sub: formatDims(item).join(' / '), photo: item.photo, dark: false });
+      });
+
+      const cols = cards.length <= 2 ? cards.length : (cards.length <= 4 ? 2 : 3);
+      const rows = Math.ceil(cards.length / cols);
+      const cw = 300, ch = 370, gap = 16, pad = 24, headH = 56;
+      const c = document.createElement('canvas');
+      c.width = pad * 2 + cols * cw + (cols - 1) * gap;
+      c.height = headH + pad + rows * ch + (rows - 1) * gap + pad;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#F6F6F4';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#1A1A1A';
+      ctx.fillRect(0, 0, c.width, headH);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText('ARCHIVE CLOSET — STYLING REFERENCE', pad, 35);
+
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i];
+        const x = pad + (i % cols) * (cw + gap);
+        const y = headH + pad + Math.floor(i / cols) * (ch + gap);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(x, y, cw, ch);
+        ctx.strokeStyle = card.dark ? '#1A1A1A' : '#E2E2DE';
+        ctx.lineWidth = card.dark ? 2 : 1;
+        ctx.strokeRect(x, y, cw, ch);
+
+        const img = await loadImg(card.photo);
+        if (img) {
+          const s = Math.min((cw - 24) / img.width, (280 - 24) / img.height);
+          const dw = img.width * s, dh = img.height * s;
+          ctx.drawImage(img, x + (cw - dw) / 2, y + (280 - dh) / 2, dw, dh);
+        }
+        ctx.fillStyle = card.dark ? '#1A1A1A' : '#F6F6F4';
+        ctx.fillRect(x, y + 280, cw, ch - 280);
+        ctx.fillStyle = card.dark ? '#FFFFFF' : '#1A1A1A';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillText(card.title.slice(0, 20), x + 12, y + 312);
+        ctx.fillStyle = card.dark ? '#D4D4D0' : '#70706C';
+        ctx.font = '12px sans-serif';
+        ctx.fillText(card.sub.slice(0, 26), x + 12, y + 340);
+      }
+
+      document.getElementById('gemini-sheet-img').src = c.toDataURL('image/png');
+
+      const p = state.profile;
+      const bodyStr = [p.height ? `身長${p.height}cm` : '', p.weight ? `体重${p.weight}kg` : '', p.shoulder ? `肩幅${p.shoulder}cm` : '', p.waist ? `ウエスト${p.waist}cm` : '', p.inseam ? `股下${p.inseam}cm` : ''].filter(Boolean).join(' / ');
+      const itemLines = entries.map(({ cat, item }) => {
+        let how = '';
+        if (cat === 'トップス') how = state.styles.topTuck ? '【タックイン】' : '【タックアウト】';
+        if (cat === 'インナー') how = state.styles.innerTuck ? '【タックイン】' : '【タックアウト】';
+        if (cat === 'アウター') how = state.styles.outerOpen ? '【前開き】' : '【前閉め】';
+        if (cat === 'ボトムス') how = state.styles.bottomRoll ? '【ロールアップ】' : '【フルレングス】';
+        const d = formatDims(item);
+        return `- ${cat}: ${item.name || 'アイテム'} ${how}${d.length ? `（実寸: ${d.join(', ')}）` : ''}`;
+      }).join('\n');
+
+      document.getElementById('gemini-prompt-box').value = `添付した参照シート画像をもとに、${p.photos.front ? '「MODEL（本人）」の顔・髪型・体格に、' : '以下の体型の人物に、'}指定したすべてのアイテムを着用させたリアルな全身コーディネート写真を1枚生成してください。
+
+【生成条件】
+- イラスト調ではなく、自然光で撮影したリアルなスナップ写真にすること。
+- 身長・股下と各服の実寸（着丈・身幅・股下など）の比率を忠実に計算し、丈感やシルエットを正確に再現すること。
+
+【体型データ】
+${bodyStr || '標準体型'}
+
+【着用アイテム・着方】
+${itemLines}`;
+
+      const m = document.getElementById('modal-gemini');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    });
+
+    document.getElementById('btn-close-gemini').addEventListener('click', () => {
+      document.getElementById('modal-gemini').classList.add('hidden');
+      document.getElementById('modal-gemini').classList.remove('flex');
+    });
+    document.getElementById('btn-download-gemini-sheet').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = document.getElementById('gemini-sheet-img').src;
+      a.download = `reference-sheet-${Date.now()}.png`;
+      a.click();
+      showToast('参照シートPNGを保存しました');
+    });
+    document.getElementById('btn-copy-gemini-prompt').addEventListener('click', () => {
+      copyText(document.getElementById('gemini-prompt-box').value);
+    });
+
+    // =========================================================
+    // 8. タブ2：コーデ集（保存・一覧・詳細モーダル）
+    // =========================================================
+    let selectedSaveTags = ['普段使い'];
+    function renderSaveOutfitTags() {
+      const allTags = Array.from(new Set([...DEFAULT_TAGS, ...selectedSaveTags]));
+      const box = document.getElementById('save-outfit-tags');
+      box.innerHTML = allTags.map(t => {
+        const on = selectedSaveTags.includes(t);
+        return `<button type="button" data-stag="${t}" class="px-2.5 py-1 rounded-sharp text-[10px] font-medium border transition ${on ? 'bg-ink text-surface border-ink' : 'bg-base text-muted border-hairline'}">${t}</button>`;
+      }).join('');
+      box.querySelectorAll('[data-stag]').forEach(b => {
+        b.addEventListener('click', () => {
+          const t = b.dataset.stag;
+          if (selectedSaveTags.includes(t)) selectedSaveTags = selectedSaveTags.filter(x => x !== t);
+          else selectedSaveTags.push(t);
+          renderSaveOutfitTags();
+        });
+      });
+    }
+
+    document.getElementById('btn-open-save-outfit').addEventListener('click', () => {
+      if (!CATEGORIES.some(c => state.worn[c])) { showToast('先にアイテムを選択してください'); return; }
+      document.getElementById('save-outfit-title').value = '';
+      document.getElementById('save-outfit-memo').value = '';
+      selectedSaveTags = ['普段使い'];
+      renderSaveOutfitTags();
+      const m = document.getElementById('modal-save-outfit');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    });
+    document.getElementById('btn-close-save-outfit').addEventListener('click', () => {
+      document.getElementById('modal-save-outfit').classList.add('hidden');
+      document.getElementById('modal-save-outfit').classList.remove('flex');
+    });
+    document.getElementById('btn-add-custom-tag').addEventListener('click', () => {
+      const inp = document.getElementById('save-outfit-custom-tag');
+      const v = inp.value.trim();
+      if (!v) return;
+      if (!selectedSaveTags.includes(v)) selectedSaveTags.push(v);
+      inp.value = '';
+      renderSaveOutfitTags();
+    });
+
+    document.getElementById('btn-confirm-save-outfit').addEventListener('click', async () => {
+      const snap = await captureStageSnapshot();
+      const outfit = {
+        id: 'outfit_' + Date.now(),
+        title: document.getElementById('save-outfit-title').value.trim() || 'スタイル記録',
+        tags: [...selectedSaveTags],
+        memo: document.getElementById('save-outfit-memo').value.trim(),
+        image: snap,
+        itemsMap: { ...state.worn },
+        styles: { ...state.styles },
+        transforms: JSON.parse(JSON.stringify(state.transforms)),
+        createdAt: Date.now()
+      };
+      await dbPut('outfits', outfit);
+      await loadAllFromDB();
+      document.getElementById('modal-save-outfit').classList.add('hidden');
+      document.getElementById('modal-save-outfit').classList.remove('flex');
+      showToast('コーデ集に保存しました');
+    });
+
+    function renderOutfitsGallery() {
+      document.getElementById('outfits-count-label').textContent = `${state.outfits.length}件のスタイル`;
+      const allTags = ['すべて', ...Array.from(new Set([...DEFAULT_TAGS, ...state.outfits.flatMap(o => o.tags || [])]))];
+      const bar = document.getElementById('outfits-tag-bar');
+      bar.innerHTML = allTags.map(t => {
+        const on = state.outfitTagFilter === t;
+        return `<button type="button" data-ftag="${t}" class="shrink-0 px-2.5 py-1 rounded-sharp text-[10px] font-medium border transition ${on ? 'bg-ink text-surface border-ink font-semibold' : 'bg-surface border-hairline text-muted'}">${t}</button>`;
+      }).join('');
+      bar.querySelectorAll('[data-ftag]').forEach(b => {
+        b.addEventListener('click', () => { state.outfitTagFilter = b.dataset.ftag; renderOutfitsGallery(); });
+      });
+
+      const list = state.outfitTagFilter === 'すべて'
+        ? state.outfits
+        : state.outfits.filter(o => (o.tags || []).includes(state.outfitTagFilter));
+
+      const grid = document.getElementById('outfits-grid');
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-2 py-12 text-center text-[11px] text-muted bg-surface rounded-panel border border-hairline">保存されたコーデがありません</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(o => `
+        <div data-oid="${o.id}" class="outfit-card bg-surface rounded-panel border border-hairline overflow-hidden cursor-pointer active:bg-subtle transition">
+          <div class="h-48 bg-surface border-b border-hairline overflow-hidden">
+            <img src="${o.image}" alt="${o.title}" class="w-full h-full object-cover" />
+          </div>
+          <div class="p-2.5 space-y-1">
+            <p class="text-[11px] font-semibold text-ink truncate">${o.title}</p>
+            <div class="flex flex-wrap gap-1">
+              ${(o.tags || []).slice(0, 2).map(t => `<span class="px-1.5 py-0.5 bg-base border border-hairline text-[9px] font-medium text-muted">${t}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('.outfit-card').forEach(card => {
+        card.addEventListener('click', () => openOutfitDetail(card.dataset.oid));
+      });
+    }
+
+    document.getElementById('btn-outfits-go-create').addEventListener('click', () => switchTab('dressup'));
+
+    function openOutfitDetail(outfitId) {
+      const o = state.outfits.find(x => x.id === outfitId);
+      if (!o) return;
+      document.getElementById('outfit-detail-title').textContent = o.title;
+
+      const usedItems = CATEGORIES.map(c => state.items.find(i => i.id === o.itemsMap?.[c])).filter(Boolean);
+      const body = document.getElementById('outfit-detail-body');
+      body.innerHTML = `
+        <div class="relative rounded-sharp overflow-hidden border border-hairline bg-surface">
+          <img src="${o.image}" alt="${o.title}" class="w-full max-h-80 object-contain mx-auto" />
+          <label class="absolute bottom-2 right-2 px-2.5 py-1 rounded-sharp bg-ink text-surface text-[10px] font-medium cursor-pointer active:opacity-85">
+            リアル着画・実写真に差し替え
+            <input type="file" id="replace-outfit-photo" accept="image/*" class="hidden" />
+          </label>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          ${(o.tags || []).map(t => `<span class="px-2 py-0.5 rounded-sharp bg-base border border-hairline text-[10px] font-medium text-ink">${t}</span>`).join('')}
+        </div>
+
+        ${o.memo ? `<p class="text-xs text-muted bg-base p-3 rounded-sharp border border-hairline">${o.memo}</p>` : ''}
+
+        <div class="space-y-2">
+          <h4 class="text-[11px] font-bold text-ink">使用アイテム（タップでアイテム詳細へ）</h4>
+          <div class="grid grid-cols-3 gap-2">
+            ${usedItems.map(item => `
+              <div data-jump-item="${item.id}" class="bg-base rounded-sharp p-1.5 border border-hairline text-center cursor-pointer active:bg-subtle">
+                <img src="${item.photo}" class="w-full h-16 object-contain" />
+                <p class="text-[10px] font-medium text-ink truncate mt-1">${item.name || item.category}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-2">
+          <button id="btn-od-arrange" type="button" class="py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85">着せ替えに呼び出す</button>
+          <button id="btn-od-cal" type="button" class="py-2.5 rounded-sharp bg-base border border-hairline text-ink text-xs font-semibold active:bg-subtle">カレンダーに登録</button>
+        </div>
+        <button id="btn-od-del" type="button" class="w-full py-2 rounded-sharp bg-base border border-hairline text-muted text-[11px] font-medium active:bg-subtle">削除する</button>
+      `;
+
+      document.getElementById('replace-outfit-photo').addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        o.image = await compressPhotoFile(f, 900);
+        await dbPut('outfits', o);
+        await loadAllFromDB();
+        openOutfitDetail(o.id);
+        renderOutfitsGallery();
+        showToast('画像を差し替えました');
+      });
+
+      body.querySelectorAll('[data-jump-item]').forEach(el => {
+        el.addEventListener('click', () => { closeOutfitDetail(); openItemDetailModal(el.dataset.jumpItem); });
+      });
+
+      document.getElementById('btn-od-arrange').addEventListener('click', () => {
+        state.worn = { ...o.itemsMap };
+        state.styles = { ...state.styles, ...(o.styles || {}) };
+        state.transforms = JSON.parse(JSON.stringify(o.transforms || {}));
+        closeOutfitDetail();
+        switchTab('dressup');
+        showToast('着せ替え画面に呼び出しました');
+      });
+
+      document.getElementById('btn-od-cal').addEventListener('click', () => {
+        closeOutfitDetail();
+        openSaveCalendarModal(state.calSelectedDate, o);
+      });
+
+      document.getElementById('btn-od-del').addEventListener('click', async () => {
+        if (!(await askConfirm('このコーデをコーデ集から削除しますか？'))) return;
+        await dbDelete('outfits', o.id);
+        await loadAllFromDB();
+        closeOutfitDetail();
+        renderOutfitsGallery();
+        showToast('削除しました');
+      });
+
+      const m = document.getElementById('modal-outfit-detail');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeOutfitDetail() {
+      document.getElementById('modal-outfit-detail').classList.add('hidden');
+      document.getElementById('modal-outfit-detail').classList.remove('flex');
+    }
+    document.getElementById('btn-close-outfit-detail').addEventListener('click', closeOutfitDetail);
+
+    // =========================================================
+    // 9. タブ3：カレンダー（月間表示 ＆ 日付詳細モーダル）
+    // =========================================================
+    let pendingCalSourceOutfit = null;
+
+    function openSaveCalendarModal(dateStr, sourceOutfit = null) {
+      pendingCalSourceOutfit = sourceOutfit;
+      document.getElementById('cal-save-date').value = dateStr || toDateKey(new Date());
+      document.getElementById('cal-save-weather').value = '';
+      document.getElementById('cal-save-memo').value = '';
+      const m = document.getElementById('modal-save-calendar');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    document.getElementById('btn-open-save-cal').addEventListener('click', () => {
+      if (!CATEGORIES.some(c => state.worn[c])) { showToast('先にアイテムを選択してください'); return; }
+      openSaveCalendarModal(toDateKey(new Date()), null);
+    });
+    document.getElementById('btn-close-save-cal').addEventListener('click', () => {
+      document.getElementById('modal-save-calendar').classList.add('hidden');
+      document.getElementById('modal-save-calendar').classList.remove('flex');
+    });
+
+    document.getElementById('btn-confirm-save-cal').addEventListener('click', async () => {
+      const date = document.getElementById('cal-save-date').value;
+      if (!date) return;
+      const image = pendingCalSourceOutfit ? pendingCalSourceOutfit.image : await captureStageSnapshot();
+      const rec = {
+        date,
+        image,
+        outfitId: pendingCalSourceOutfit ? pendingCalSourceOutfit.id : null,
+        itemsMap: pendingCalSourceOutfit ? { ...pendingCalSourceOutfit.itemsMap } : { ...state.worn },
+        styles: pendingCalSourceOutfit ? { ...pendingCalSourceOutfit.styles } : { ...state.styles },
+        weather: document.getElementById('cal-save-weather').value.trim(),
+        memo: document.getElementById('cal-save-memo').value.trim(),
+        updatedAt: Date.now()
+      };
+      await dbPut('calendarLogs', rec);
+      await loadAllFromDB();
+      state.calSelectedDate = date;
+      document.getElementById('modal-save-calendar').classList.add('hidden');
+      document.getElementById('modal-save-calendar').classList.remove('flex');
+      renderCalendar();
+      showToast(`${date} に登録しました`);
+    });
+
+    function renderCalendar() {
+      const y = state.calYear, m = state.calMonth;
+      document.getElementById('cal-month-title').textContent = `${y}年 ${m + 1}月`;
+
+      const firstDay = new Date(y, m, 1).getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const todayKey = toDateKey(new Date());
+
+      const grid = document.getElementById('cal-days-grid');
+      let html = '';
+      for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const rec = state.calendarMap[key];
+        const isToday = key === todayKey;
+        html += `
+          <button type="button" data-cal-day="${key}" class="relative h-14 rounded-sharp border ${isToday ? 'border-ink' : 'border-hairline'} ${isToday ? 'bg-subtle' : 'bg-base/40'} overflow-hidden flex flex-col items-center p-0.5 active:bg-subtle transition">
+            <span class="text-[10px] font-semibold z-10 text-ink ${rec ? 'bg-surface/90 px-1 border border-hairline' : ''}">${d}</span>
+            ${rec ? `<img src="${rec.image}" class="absolute inset-0 w-full h-full object-cover" />` : ''}
+          </button>
+        `;
+      }
+      grid.innerHTML = html;
+
+      grid.querySelectorAll('[data-cal-day]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.calSelectedDate = btn.dataset.calDay;
+          openCalDayModal(btn.dataset.calDay);
+        });
+      });
+    }
+
+    function openCalDayModal(dateKey) {
+      document.getElementById('cal-day-modal-title').textContent = `${dateKey} の着用ログ`;
+      const rec = state.calendarMap[dateKey];
+      const body = document.getElementById('cal-day-modal-body');
+
+      if (!rec) {
+        body.innerHTML = `
+          <p class="text-xs text-muted">この日のコーデはまだ登録されていません。</p>
+          <div class="space-y-2">
+            <button id="btn-cdm-reg-current" type="button" class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85">現在の着せ替えコーデを登録</button>
+            <button id="btn-cdm-pick-fav" type="button" class="w-full py-2.5 rounded-sharp bg-base border border-ink text-ink text-xs font-semibold active:bg-subtle">コーデ集から選んで登録</button>
+          </div>
+        `;
+        document.getElementById('btn-cdm-reg-current').addEventListener('click', () => {
+          closeCalDayModal();
+          if (!CATEGORIES.some(c => state.worn[c])) {
+            switchTab('dressup');
+            showToast('先に着せ替えでコーデを組んでください');
+            return;
+          }
+          openSaveCalendarModal(dateKey, null);
+        });
+        document.getElementById('btn-cdm-pick-fav').addEventListener('click', () => {
+          closeCalDayModal();
+          openPickFavoriteForCal(dateKey);
+        });
+      } else {
+        const usedItems = CATEGORIES.map(c => state.items.find(i => i.id === rec.itemsMap?.[c])).filter(Boolean);
+        body.innerHTML = `
+          <div class="relative rounded-sharp overflow-hidden border border-hairline bg-surface">
+            <img src="${rec.image}" class="w-full max-h-72 object-contain mx-auto" />
+            <label class="absolute bottom-2 right-2 px-2.5 py-1 rounded-sharp bg-ink text-surface text-[10px] font-medium cursor-pointer">
+              リアル着画・実写真に差し替え
+              <input type="file" id="input-cal-replace-img" accept="image/*" class="hidden" />
+            </label>
+          </div>
+
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+            ${usedItems.map(i => `<img src="${i.photo}" data-cal-item="${i.id}" class="w-12 h-12 rounded-sharp border border-hairline bg-base object-contain p-0.5 shrink-0 cursor-pointer" />`).join('')}
+          </div>
+
+          <div class="space-y-2">
+            <input id="cal-edit-weather" type="text" value="${rec.weather || ''}" placeholder="天気・気温（例：晴れ 18℃）" class="w-full px-3 py-2 rounded-sharp bg-base border border-hairline text-xs" />
+            <input id="cal-edit-memo" type="text" value="${rec.memo || ''}" placeholder="ひとことメモ" class="w-full px-3 py-2 rounded-sharp bg-base border border-hairline text-xs" />
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-cal-save-meta" type="button" class="py-2 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85">メモを保存</button>
+              <button id="btn-cal-load-stage" type="button" class="py-2 rounded-sharp bg-base border border-hairline text-ink text-xs font-semibold active:bg-subtle">着せ替えに呼出</button>
+            </div>
+            <button id="btn-cal-del" type="button" class="w-full py-2 rounded-sharp bg-base border border-hairline text-muted text-[11px] font-medium active:bg-subtle">この日の記録を削除</button>
+          </div>
+        `;
+
+        document.getElementById('input-cal-replace-img').addEventListener('change', async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          rec.image = await compressPhotoFile(f, 900);
+          await dbPut('calendarLogs', rec);
+          await loadAllFromDB();
+          renderCalendar();
+          openCalDayModal(dateKey);
+          showToast('画像を差し替えました');
+        });
+        document.getElementById('btn-cal-save-meta').addEventListener('click', async () => {
+          rec.weather = document.getElementById('cal-edit-weather').value.trim();
+          rec.memo = document.getElementById('cal-edit-memo').value.trim();
+          await dbPut('calendarLogs', rec);
+          await loadAllFromDB();
+          showToast('メモを保存しました');
+        });
+        document.getElementById('btn-cal-load-stage').addEventListener('click', () => {
+          state.worn = { ...rec.itemsMap };
+          state.styles = { ...state.styles, ...(rec.styles || {}) };
+          closeCalDayModal();
+          switchTab('dressup');
+          showToast('着せ替え画面に呼び出しました');
+        });
+        document.getElementById('btn-cal-del').addEventListener('click', async () => {
+          if (!(await askConfirm(`${dateKey} の記録を削除しますか？`))) return;
+          await dbDelete('calendarLogs', dateKey);
+          await loadAllFromDB();
+          closeCalDayModal();
+          renderCalendar();
+          showToast('削除しました');
+        });
+        body.querySelectorAll('[data-cal-item]').forEach(img => {
+          img.addEventListener('click', () => { closeCalDayModal(); openItemDetailModal(img.dataset.calItem); });
+        });
+      }
+
+      const m = document.getElementById('modal-cal-day');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeCalDayModal() {
+      document.getElementById('modal-cal-day').classList.add('hidden');
+      document.getElementById('modal-cal-day').classList.remove('flex');
+    }
+    document.getElementById('btn-close-cal-day').addEventListener('click', closeCalDayModal);
+
+    function openPickFavoriteForCal(dateKey) {
+      const grid = document.getElementById('pick-fav-grid');
+      if (state.outfits.length === 0) {
+        showToast('先にコーデ集にスタイルを保存してください');
+        return;
+      }
+      grid.innerHTML = state.outfits.map(o => `
+        <div data-pfid="${o.id}" class="bg-base rounded-sharp border border-hairline overflow-hidden cursor-pointer active:bg-subtle">
+          <img src="${o.image}" class="w-full h-36 object-cover" />
+          <p class="p-2 text-[11px] font-semibold text-ink truncate">${o.title}</p>
+        </div>
+      `).join('');
+      grid.querySelectorAll('[data-pfid]').forEach(el => {
+        el.addEventListener('click', async () => {
+          const o = state.outfits.find(x => x.id === el.dataset.pfid);
+          if (!o) return;
+          await dbPut('calendarLogs', {
+            date: dateKey, image: o.image, outfitId: o.id,
+            itemsMap: { ...o.itemsMap }, styles: { ...o.styles },
+            weather: '', memo: o.title, updatedAt: Date.now()
+          });
+          await loadAllFromDB();
+          document.getElementById('modal-pick-favorite').classList.add('hidden');
+          document.getElementById('modal-pick-favorite').classList.remove('flex');
+          renderCalendar();
+          showToast(`${dateKey} に登録しました`);
+        });
+      });
+      const m = document.getElementById('modal-pick-favorite');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    document.getElementById('btn-close-pick-fav').addEventListener('click', () => {
+      document.getElementById('modal-pick-favorite').classList.add('hidden');
+      document.getElementById('modal-pick-favorite').classList.remove('flex');
+    });
+
+    document.getElementById('btn-cal-prev').addEventListener('click', () => {
+      state.calMonth--;
+      if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+      renderCalendar();
+    });
+    document.getElementById('btn-cal-next').addEventListener('click', () => {
+      state.calMonth++;
+      if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+      renderCalendar();
+    });
+
+    // =========================================================
+    // 10. タブ4：クローゼット（管理・ソート・着回し逆引き）
+    // =========================================================
+    function renderCloset() {
+      const ownedCount = state.items.filter(i => i.status !== 'wishlist').length;
+      const wishCount = state.items.filter(i => i.status === 'wishlist').length;
+      document.getElementById('closet-count-label').textContent = `手持ち: ${ownedCount}着 / 検討中: ${wishCount}着`;
+
+      document.querySelectorAll('.closet-status-btn').forEach(b => {
+        const on = b.dataset.closetStatus === state.closetStatus;
+        b.className = `closet-status-btn py-1.5 rounded-sharp text-[11px] transition ${on ? 'font-semibold bg-ink text-surface' : 'font-medium text-muted'}`;
+      });
+
+      const catTabs = document.getElementById('closet-cat-tabs');
+      catTabs.innerHTML = ['すべて', ...CATEGORIES].map(c => {
+        const on = state.closetCat === c;
+        return `<button type="button" data-ccat="${c}" class="shrink-0 px-2.5 py-1 rounded-sharp text-[10px] font-medium border transition ${on ? 'bg-ink text-surface border-ink font-semibold' : 'bg-surface border-hairline text-muted'}">${c}</button>`;
+      }).join('');
+      catTabs.querySelectorAll('[data-ccat]').forEach(b => {
+        b.addEventListener('click', () => { state.closetCat = b.dataset.ccat; renderCloset(); });
+      });
+
+      const grid = document.getElementById('closet-grid');
+
+      // アイテム0件時のEmpty State
+      if (state.items.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-2 py-10 px-4 text-center space-y-3 bg-surface border border-hairline rounded-panel">
+            <p class="text-xs font-semibold text-ink">登録された服がありません</p>
+            <p class="text-[10px] text-muted">サンプルを読み込むか、最初の1着を登録してください</p>
+            <div class="flex flex-col gap-2 pt-1">
+              <button type="button" id="btn-empty-closet-demo" class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85">サンプルクローゼットを読み込む</button>
+              <button type="button" id="btn-empty-closet-add" class="w-full py-2 rounded-sharp bg-base border border-ink text-ink text-xs font-semibold active:bg-subtle">最初の服を登録する</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('btn-empty-closet-demo').addEventListener('click', loadDemoData);
+        document.getElementById('btn-empty-closet-add').addEventListener('click', () => openItemEditor(null));
+        return;
+      }
+
+      let list = state.items.filter(i => {
+        const st = i.status || 'owned';
+        if (st !== state.closetStatus) return false;
+        if (state.closetCat !== 'すべて' && i.category !== state.closetCat) return false;
+        if (state.closetSeason !== 'すべて' && !(i.seasons || []).includes(state.closetSeason)) return false;
+        return true;
+      });
+
+      // 並べ替え（着用回数・最終着用日連動）
+      list = list.slice().sort((a, b) => {
+        if (state.closetSort === 'mostWorn') {
+          return getItemWearStats(b.id).count - getItemWearStats(a.id).count;
+        }
+        if (state.closetSort === 'leastWorn') {
+          const sa = getItemWearStats(a.id);
+          const sb = getItemWearStats(b.id);
+          if (sa.count !== sb.count) return sa.count - sb.count;
+          const da = sa.lastDate || '0000-00-00';
+          const db = sb.lastDate || '0000-00-00';
+          return da.localeCompare(db);
+        }
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-2 py-12 text-center text-[11px] text-muted bg-surface rounded-panel border border-hairline">該当するアイテムがありません</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(item => {
+        const stats = getItemWearStats(item.id);
+        const dims = formatDims(item);
+        return `
+          <div data-cid="${item.id}" class="closet-item-card bg-surface rounded-panel border border-hairline overflow-hidden flex flex-col cursor-pointer active:bg-subtle transition relative">
+            <div class="h-36 bg-surface border-b border-hairline p-2 flex items-center justify-center relative">
+              <img src="${item.photo}" class="max-h-full max-w-full object-contain ${item.inLaundry ? 'opacity-40' : ''}" />
+              <span class="absolute top-2 left-2 px-1.5 py-0.5 bg-base text-[9px] font-medium text-ink border border-hairline">${item.category}</span>
+              ${item.status !== 'wishlist' ? `
+                <button type="button" data-laundry-id="${item.id}" class="absolute top-2 right-2 px-1.5 py-0.5 rounded-sharp text-[9px] font-medium border transition ${item.inLaundry ? 'bg-ink text-surface border-ink' : 'bg-surface text-muted border-hairline'}">
+                  ${item.inLaundry ? '洗濯中' : '在宅'}
+                </button>
+              ` : `<span class="absolute top-2 right-2 px-1.5 py-0.5 bg-ink text-surface text-[9px] font-medium">検討中</span>`}
+            </div>
+            <div class="p-2.5 space-y-1 flex-1 flex flex-col justify-between">
+              <p class="text-[11px] font-semibold text-ink truncate">${item.name || '名称未設定'}</p>
+              <p class="text-[9px] text-muted truncate">${dims.length ? dims.slice(0, 2).join(' / ') : '実寸未登録'}</p>
+              <div class="flex items-center justify-between text-[9px] text-muted pt-0.5 border-t border-hairline">
+                <span>着用 ${stats.count}回</span>
+                <span>${stats.lastDate ? stats.lastDate.slice(5) : '未着用'}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.closet-item-card').forEach(card => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('[data-laundry-id]')) return;
+          openItemDetailModal(card.dataset.cid);
+        });
+      });
+      grid.querySelectorAll('[data-laundry-id]').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const item = state.items.find(i => i.id === btn.dataset.laundryId);
+          if (!item) return;
+          item.inLaundry = !item.inLaundry;
+          await dbPut('items', item);
+          await loadAllFromDB();
+          renderCloset();
+          showToast(item.inLaundry ? '「洗濯中」にしました' : '「在宅」に戻しました');
+        });
+      });
+    }
+
+    document.querySelectorAll('.closet-status-btn').forEach(b => {
+      b.addEventListener('click', () => { state.closetStatus = b.dataset.closetStatus; renderCloset(); });
+    });
+    document.getElementById('closet-season-filter').addEventListener('change', (e) => { state.closetSeason = e.target.value; renderCloset(); });
+    document.getElementById('closet-sort-select').addEventListener('change', (e) => { state.closetSort = e.target.value; renderCloset(); });
+
+    function openItemDetailModal(itemId) {
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+      const stats = getItemWearStats(item.id);
+      const dims = formatDims(item);
+
+      const matchedOutfits = state.outfits.filter(o => o.itemsMap && Object.values(o.itemsMap).includes(item.id));
+      const matchedCals = Object.values(state.calendarMap).filter(c => c.itemsMap && Object.values(c.itemsMap).includes(item.id));
+
+      const body = document.getElementById('item-detail-body');
+      body.innerHTML = `
+        <div class="h-52 rounded-sharp bg-surface border border-hairline p-3 flex items-center justify-center">
+          <img src="${item.photo}" class="max-h-full max-w-full object-contain" />
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-2 py-0.5 rounded-sharp bg-ink text-surface text-[10px] font-semibold">${item.category}</span>
+            ${item.status === 'wishlist' ? `<span class="px-2 py-0.5 rounded-sharp border border-ink text-ink text-[10px] font-semibold">検討中</span>` : ''}
+            ${(item.seasons || []).map(s => `<span class="px-2 py-0.5 rounded-sharp bg-base border border-hairline text-[10px] font-medium text-muted">${s}</span>`).join('')}
+          </div>
+          <h4 class="text-sm font-bold text-ink">${item.name || '名称未設定'}</h4>
+          ${item.memo ? `<p class="text-xs text-muted">${item.memo}</p>` : ''}
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 bg-base rounded-sharp p-3 border border-hairline text-xs">
+          <div><span class="text-muted text-[10px] block">着用回数</span><strong class="font-semibold">${stats.count}回</strong></div>
+          <div><span class="text-muted text-[10px] block">最終着用日</span><strong class="font-semibold">${stats.lastDate || '未着用'}</strong></div>
+          <div class="col-span-2 pt-1.5 border-t border-hairline">
+            <span class="text-muted text-[10px] block">登録寸法</span>
+            <strong class="font-semibold">${dims.length ? dims.join(' / ') : '未入力'}</strong>
+          </div>
+        </div>
+
+        ${item.status === 'wishlist' ? `
+          <button id="btn-id-buy" type="button" class="w-full py-2.5 rounded-sharp border border-ink bg-surface text-ink text-xs font-semibold active:bg-subtle">購入済みに移動</button>
+        ` : ''}
+
+        <button id="btn-id-wear-main" type="button" class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85">この服を主役にして着せ替える</button>
+
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="btn-id-laundry" type="button" class="py-2 rounded-sharp border border-hairline bg-base text-[10px] font-medium text-ink">${item.inLaundry ? '洗濯完了' : '洗濯中にする'}</button>
+          <button id="btn-id-edit" type="button" class="py-2 rounded-sharp border border-hairline bg-base text-[10px] font-medium text-ink">編集</button>
+          <button id="btn-id-del" type="button" class="py-2 rounded-sharp border border-hairline bg-base text-[10px] font-medium text-muted">削除</button>
+        </div>
+
+        <!-- 着回し逆引き一覧 -->
+        <div class="space-y-2 pt-3 border-t border-hairline">
+          <h4 class="text-[11px] font-bold text-ink">この服を使っているコーデ一覧（${matchedOutfits.length + matchedCals.length}件）</h4>
+          ${(matchedOutfits.length + matchedCals.length) === 0 ? `<p class="text-[11px] text-muted">まだ関連コーデがありません。</p>` : `
+            <div class="grid grid-cols-3 gap-2">
+              ${matchedOutfits.map(o => `
+                <div data-rev-oid="${o.id}" class="rounded-sharp border border-hairline overflow-hidden bg-base cursor-pointer active:bg-subtle">
+                  <img src="${o.image}" class="w-full h-24 object-cover" />
+                  <p class="p-1 text-[9px] font-semibold text-ink truncate">${o.title}</p>
+                </div>
+              `).join('')}
+              ${matchedCals.map(c => `
+                <div data-rev-cal="${c.date}" class="rounded-sharp border border-hairline overflow-hidden bg-base cursor-pointer active:bg-subtle">
+                  <img src="${c.image}" class="w-full h-24 object-cover" />
+                  <p class="p-1 text-[9px] font-medium text-muted truncate">${c.date}</p>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+
+      const closeDetail = () => {
+        document.getElementById('modal-item-detail').classList.add('hidden');
+        document.getElementById('modal-item-detail').classList.remove('flex');
+      };
+
+      const buyBtn = document.getElementById('btn-id-buy');
+      if (buyBtn) {
+        buyBtn.addEventListener('click', async () => {
+          item.status = 'owned';
+          await dbPut('items', item);
+          await loadAllFromDB();
+          closeDetail();
+          renderCloset();
+          showToast('手持ちクローゼットへ移動しました');
+        });
+      }
+
+      document.getElementById('btn-id-wear-main').addEventListener('click', () => {
+        state.worn[item.category] = item.id;
+        closeDetail();
+        switchTab('dressup');
+        showToast('着せ替えキャンバスにセットしました');
+      });
+
+      document.getElementById('btn-id-laundry').addEventListener('click', async () => {
+        item.inLaundry = !item.inLaundry;
+        await dbPut('items', item);
+        await loadAllFromDB();
+        openItemDetailModal(item.id);
+        renderCloset();
+      });
+
+      document.getElementById('btn-id-edit').addEventListener('click', () => {
+        closeDetail();
+        openItemEditor(item);
+      });
+
+      document.getElementById('btn-id-del').addEventListener('click', async () => {
+        if (!(await askConfirm('このアイテムを削除しますか？'))) return;
+        await dbDelete('items', item.id);
+        if (state.worn[item.category] === item.id) state.worn[item.category] = null;
+        await loadAllFromDB();
+        closeDetail();
+        renderCloset();
+        showToast('削除しました');
+      });
+
+      body.querySelectorAll('[data-rev-oid]').forEach(el => {
+        el.addEventListener('click', () => { closeDetail(); openOutfitDetail(el.dataset.revOid); });
+      });
+      body.querySelectorAll('[data-rev-cal]').forEach(el => {
+        el.addEventListener('click', () => {
+          closeDetail();
+          const dateKey = el.dataset.revCal;
+          const [y, m] = dateKey.split('-').map(Number);
+          state.calYear = y; state.calMonth = m - 1;
+          switchTab('calendar');
+          openCalDayModal(dateKey);
+        });
+      });
+
+      const m = document.getElementById('modal-item-detail');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    document.getElementById('btn-close-item-detail').addEventListener('click', () => {
+      document.getElementById('modal-item-detail').classList.add('hidden');
+      document.getElementById('modal-item-detail').classList.remove('flex');
+    });
+
+    // =========================================================
+    // 11. 写真加工スタジオ（スポイト透過・4辺切抜・傾き・ブラシ・連続登録）
+    // =========================================================
+    const studio = {
+      canvas: document.getElementById('studio-canvas'),
+      ctx: document.getElementById('studio-canvas').getContext('2d', { willReadFrequently: true }),
+      originalDataUrl: '',
+      baseImage: null,
+      history: [],
+      activeTool: null,
+      bgSubMode: 'eyedropper', // 'eyedropper' | 'erase' | 'restore'
+      pickedColor: null,       // { r, g, b, x, y }
+      isDrawing: false,
+      preRotateData: null
+    };
+
+    function renderEditDims(category, dims = {}) {
+      const box = document.getElementById('edit-dims-container');
+      if (category === '靴' || category === '小物') {
+        box.innerHTML = `<p class="col-span-2 text-[10px] text-muted">サイズなどは上のメモ欄に記入してください</p>`;
+        return;
+      }
+      const fields = (category === 'ボトムス')
+        ? [{ k: 'waist', l: 'ウエスト' }, { k: 'inseam', l: '股下' }, { k: 'thigh', l: 'わたり幅' }, { k: 'hem', l: '裾幅' }]
+        : [{ k: 'length', l: '着丈' }, { k: 'width', l: '身幅' }, { k: 'shoulder', l: '肩幅' }];
+      box.innerHTML = fields.map(f => `
+        <div>
+          <label class="block text-[10px] font-medium text-muted mb-0.5">${f.l} (cm)</label>
+          <input type="number" step="0.1" data-dim="${f.k}" value="${dims[f.k] || ''}" placeholder="-" class="edit-dim-inp w-full px-2.5 py-1.5 rounded-sharp bg-surface border border-hairline text-xs" />
+        </div>
+      `).join('');
+    }
+    document.getElementById('edit-item-category').addEventListener('change', (e) => renderEditDims(e.target.value));
+
+    function pushStudioHistory() {
+      if (studio.canvas.width === 0) return;
+      if (studio.history.length >= 12) studio.history.shift();
+      studio.history.push(studio.ctx.getImageData(0, 0, studio.canvas.width, studio.canvas.height));
+    }
+
+    async function loadStudioImage(dataUrl, saveAsOriginal = true) {
+      const img = await loadImg(dataUrl);
+      if (!img) return;
+      if (saveAsOriginal) studio.originalDataUrl = dataUrl;
+      const MAX = 640;
+      let w = img.width, h = img.height;
+      if (w > MAX || h > MAX) {
+        if (w > h) { h = Math.round(h * MAX / w); w = MAX; }
+        else { w = Math.round(w * MAX / h); h = MAX; }
+      }
+      studio.canvas.width = w;
+      studio.canvas.height = h;
+      studio.ctx.clearRect(0, 0, w, h);
+      studio.ctx.drawImage(img, 0, 0, w, h);
+      studio.baseImage = studio.ctx.getImageData(0, 0, w, h);
+      studio.history = [];
+      studio.pickedColor = null;
+      pushStudioHistory();
+      document.getElementById('studio-empty').classList.add('hidden');
+      studio.canvas.classList.remove('hidden');
+      document.getElementById('studio-toolbar').classList.remove('hidden');
+      selectStudioTool(null);
+    }
+
+    function selectStudioTool(tool) {
+      studio.activeTool = tool;
+      ['crop', 'rotate', 'bgremove'].forEach(t => {
+        document.getElementById(`tool-panel-${t}`).classList.toggle('hidden', t !== tool);
+      });
+      document.querySelectorAll('.studio-tool-btn').forEach(b => {
+        const on = b.dataset.tool === tool;
+        b.className = `studio-tool-btn py-1.5 rounded-sharp border text-[10px] font-medium transition ${on ? 'bg-ink text-surface border-ink font-semibold' : 'bg-surface border-hairline text-ink'}`;
+      });
+      document.getElementById('crop-overlay').classList.toggle('hidden', tool !== 'crop');
+      if (tool === 'crop') {
+        ['crop-top', 'crop-bottom', 'crop-left', 'crop-right'].forEach(id => { document.getElementById(id).value = 5; });
+        updateCropOverlayFromSliders();
+      }
+      if (tool === 'rotate') {
+        studio.preRotateData = studio.canvas.toDataURL('image/png');
+        document.getElementById('studio-rotate-slider').value = 0;
+        document.getElementById('rotate-val-label').textContent = '0°';
+      }
+    }
+
+    document.querySelectorAll('.studio-tool-btn').forEach(b => {
+      b.addEventListener('click', () => selectStudioTool(studio.activeTool === b.dataset.tool ? null : b.dataset.tool));
+    });
+
+    document.getElementById('btn-studio-reset-all').addEventListener('click', () => {
+      if (!studio.originalDataUrl) return;
+      loadStudioImage(studio.originalDataUrl, false);
+      showToast('加工をリセットしました');
+    });
+
+    // 4辺クロップ
+    function updateCropOverlayFromSliders() {
+      const cRect = studio.canvas.getBoundingClientRect();
+      const cont = document.getElementById('studio-container').getBoundingClientRect();
+      const ox = cRect.left - cont.left;
+      const oy = cRect.top - cont.top;
+      const t = parseInt(document.getElementById('crop-top').value, 10) / 100;
+      const b = parseInt(document.getElementById('crop-bottom').value, 10) / 100;
+      const l = parseInt(document.getElementById('crop-left').value, 10) / 100;
+      const r = parseInt(document.getElementById('crop-right').value, 10) / 100;
+
+      const box = document.getElementById('crop-box');
+      box.style.left = `${ox + cRect.width * l}px`;
+      box.style.top = `${oy + cRect.height * t}px`;
+      box.style.width = `${Math.max(20, cRect.width * (1 - l - r))}px`;
+      box.style.height = `${Math.max(20, cRect.height * (1 - t - b))}px`;
+    }
+    ['crop-top', 'crop-bottom', 'crop-left', 'crop-right'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateCropOverlayFromSliders);
+    });
+    document.getElementById('btn-apply-crop').addEventListener('click', () => {
+      const t = parseInt(document.getElementById('crop-top').value, 10) / 100;
+      const b = parseInt(document.getElementById('crop-bottom').value, 10) / 100;
+      const l = parseInt(document.getElementById('crop-left').value, 10) / 100;
+      const r = parseInt(document.getElementById('crop-right').value, 10) / 100;
+      const w = studio.canvas.width, h = studio.canvas.height;
+      const cx = Math.round(w * l), cy = Math.round(h * t);
+      const cw = Math.max(16, Math.round(w * (1 - l - r))), ch = Math.max(16, Math.round(h * (1 - t - b)));
+      const cropped = studio.ctx.getImageData(cx, cy, cw, ch);
+      studio.canvas.width = cw; studio.canvas.height = ch;
+      studio.ctx.putImageData(cropped, 0, 0);
+      studio.baseImage = studio.ctx.getImageData(0, 0, cw, ch);
+      pushStudioHistory();
+      selectStudioTool(null);
+      showToast('切り抜きを適用しました');
+    });
+
+    // 傾き補正
+    document.getElementById('studio-rotate-slider').addEventListener('input', async (e) => {
+      const deg = parseFloat(e.target.value);
+      document.getElementById('rotate-val-label').textContent = `${deg}°`;
+      const img = await loadImg(studio.preRotateData);
+      if (!img) return;
+      studio.ctx.clearRect(0, 0, studio.canvas.width, studio.canvas.height);
+      studio.ctx.save();
+      studio.ctx.translate(studio.canvas.width / 2, studio.canvas.height / 2);
+      studio.ctx.rotate(deg * Math.PI / 180);
+      studio.ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      studio.ctx.restore();
+    });
+    document.getElementById('btn-apply-rotate').addEventListener('click', () => {
+      studio.baseImage = studio.ctx.getImageData(0, 0, studio.canvas.width, studio.canvas.height);
+      pushStudioHistory();
+      selectStudioTool(null);
+      showToast('傾きを確定しました');
+    });
+
+    // 背景透過サブモード切替（スポイト / 消しゴム / 復元ブラシ）
+    document.querySelectorAll('.bg-submode-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        studio.bgSubMode = b.dataset.submode;
+        document.querySelectorAll('.bg-submode-btn').forEach(btn => {
+          const on = btn.dataset.submode === studio.bgSubMode;
+          btn.className = `bg-submode-btn py-1.5 rounded-sharp text-[10px] border transition ${on ? 'font-semibold bg-ink text-surface border-ink' : 'font-medium bg-surface text-muted border-hairline'}`;
+        });
+        document.getElementById('subpanel-eyedropper').classList.toggle('hidden', studio.bgSubMode !== 'eyedropper');
+        document.getElementById('subpanel-brush').classList.toggle('hidden', studio.bgSubMode === 'eyedropper');
+      });
+    });
+
+    document.getElementById('studio-bg-tolerance').addEventListener('input', (e) => {
+      document.getElementById('bg-tol-label').textContent = `許容 ${e.target.value}`;
+    });
+
+    // スポイト＆フラッドフィル背景透過
+    document.getElementById('btn-run-bgremove').addEventListener('click', () => {
+      pushStudioHistory();
+      const w = studio.canvas.width, h = studio.canvas.height;
+      const imgData = studio.ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+      const tol = parseInt(document.getElementById('studio-bg-tolerance').value, 10);
+      const tolSq = tol * tol * 3;
+      const visited = new Uint8Array(w * h);
+      const queue = [];
+
+      if (studio.pickedColor) {
+        const { r, g, b, x, y } = studio.pickedColor;
+        queue.push(x, y, r, g, b);
+        [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].forEach(([sx, sy]) => {
+          const idx = (sy * w + sx) * 4;
+          const dr = data[idx] - r, dg = data[idx + 1] - g, db = data[idx + 2] - b;
+          if (dr * dr + dg * dg + db * db <= tolSq) queue.push(sx, sy, r, g, b);
+        });
+      } else {
+        [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].forEach(([sx, sy]) => {
+          const idx = (sy * w + sx) * 4;
+          if (data[idx + 3] === 0) return;
+          queue.push(sx, sy, data[idx], data[idx + 1], data[idx + 2]);
+        });
+      }
+
+      while (queue.length > 0) {
+        const bb = queue.pop(), bg = queue.pop(), br = queue.pop();
+        const y = queue.pop(), x = queue.pop();
+        const pos = y * w + x;
+        if (visited[pos]) continue;
+        visited[pos] = 1;
+        const idx = pos * 4;
+        const dr = data[idx] - br, dg = data[idx + 1] - bg, db = data[idx + 2] - bb;
+        if (dr * dr + dg * dg + db * db <= tolSq) {
+          data[idx + 3] = 0;
+          if (x > 0 && !visited[pos - 1]) queue.push(x - 1, y, br, bg, bb);
+          if (x < w - 1 && !visited[pos + 1]) queue.push(x + 1, y, br, bg, bb);
+          if (y > 0 && !visited[pos - w]) queue.push(x, y - 1, br, bg, bb);
+          if (y < h - 1 && !visited[pos + w]) queue.push(x, y + 1, br, bg, bb);
+        }
+      }
+
+      studio.ctx.putImageData(imgData, 0, 0);
+      showToast('背景を透過しました');
+    });
+
+    function getStudioCoords(clientX, clientY) {
+      const rect = studio.canvas.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(studio.canvas.width - 1, Math.round((clientX - rect.left) * (studio.canvas.width / rect.width)))),
+        y: Math.max(0, Math.min(studio.canvas.height - 1, Math.round((clientY - rect.top) * (studio.canvas.height / rect.height))))
+      };
+    }
+
+    function applyBrushAt(clientX, clientY) {
+      const { x, y } = getStudioCoords(clientX, clientY);
+      const r = parseInt(document.getElementById('studio-brush-size').value, 10);
+
+      if (studio.bgSubMode === 'erase') {
+        studio.ctx.save();
+        studio.ctx.globalCompositeOperation = 'destination-out';
+        studio.ctx.beginPath();
+        studio.ctx.arc(x, y, r, 0, Math.PI * 2);
+        studio.ctx.fill();
+        studio.ctx.restore();
+      } else if (studio.bgSubMode === 'restore' && studio.baseImage) {
+        const cur = studio.ctx.getImageData(0, 0, studio.canvas.width, studio.canvas.height);
+        const w = studio.canvas.width, h = studio.canvas.height, r2 = r * r;
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (dx * dx + dy * dy > r2) continue;
+            const px = x + dx, py = y + dy;
+            if (px < 0 || py < 0 || px >= w || py >= h) continue;
+            const idx = (py * w + px) * 4;
+            cur.data[idx] = studio.baseImage.data[idx];
+            cur.data[idx + 1] = studio.baseImage.data[idx + 1];
+            cur.data[idx + 2] = studio.baseImage.data[idx + 2];
+            cur.data[idx + 3] = studio.baseImage.data[idx + 3];
+          }
+        }
+        studio.ctx.putImageData(cur, 0, 0);
+      }
+    }
+
+    studio.canvas.addEventListener('pointerdown', (e) => {
+      if (studio.activeTool !== 'bgremove') return;
+      if (studio.bgSubMode === 'eyedropper') {
+        const { x, y } = getStudioCoords(e.clientX, e.clientY);
+        const px = studio.ctx.getImageData(x, y, 1, 1).data;
+        studio.pickedColor = { r: px[0], g: px[1], b: px[2], x, y };
+        document.getElementById('eyedropper-color-chip').style.backgroundColor = `rgb(${px[0]},${px[1]},${px[2]})`;
+        document.getElementById('eyedropper-hint').textContent = `RGB(${px[0]},${px[1]},${px[2]})`;
+        showToast('背景色を取得しました');
+        return;
+      }
+      studio.isDrawing = true;
+      pushStudioHistory();
+      studio.canvas.setPointerCapture(e.pointerId);
+      applyBrushAt(e.clientX, e.clientY);
+    });
+    studio.canvas.addEventListener('pointermove', (e) => {
+      if (!studio.isDrawing) return;
+      applyBrushAt(e.clientX, e.clientY);
+    });
+    studio.canvas.addEventListener('pointerup', (e) => {
+      studio.isDrawing = false;
+      if (studio.canvas.hasPointerCapture(e.pointerId)) studio.canvas.releasePointerCapture(e.pointerId);
+    });
+
+    document.getElementById('btn-studio-undo').addEventListener('click', () => {
+      if (studio.history.length <= 1) { showToast('これ以上戻せません'); return; }
+      const prev = studio.history.pop();
+      studio.canvas.width = prev.width;
+      studio.canvas.height = prev.height;
+      studio.ctx.putImageData(prev, 0, 0);
+      showToast('1つ戻しました');
+    });
+
+    // 自動余白トリム（Auto-Trim PNG）
+    function exportAutoTrimmedPNG() {
+      const w = studio.canvas.width, h = studio.canvas.height;
+      if (w === 0 || h === 0) return '';
+      const d = studio.ctx.getImageData(0, 0, w, h).data;
+      let minX = w, minY = h, maxX = 0, maxY = 0;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (d[(y * w + x) * 4 + 3] > 10) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX <= minX || maxY <= minY) return studio.canvas.toDataURL('image/png');
+      const tw = maxX - minX + 1, th = maxY - minY + 1;
+      const out = document.createElement('canvas');
+      out.width = tw; out.height = th;
+      out.getContext('2d').drawImage(studio.canvas, minX, minY, tw, th, 0, 0, tw, th);
+      return out.toDataURL('image/png');
+    }
+
+    function resetItemEditorForm() {
+      document.getElementById('form-item-meta').reset();
+      document.getElementById('edit-item-id').value = '';
+      document.getElementById('item-editor-title').textContent = 'アイテム登録';
+      document.getElementById('input-desc-parse').value = '';
+      document.getElementById('desc-parse-feedback').classList.add('hidden');
+      document.getElementById('ai-key-missing-banner').classList.add('hidden');
+      studio.canvas.width = 0; studio.canvas.height = 0;
+      studio.canvas.classList.add('hidden');
+      studio.originalDataUrl = '';
+      studio.pickedColor = null;
+      document.getElementById('studio-empty').classList.remove('hidden');
+      document.getElementById('studio-toolbar').classList.add('hidden');
+      renderEditDims('トップス', {});
+    }
+
+    function openItemEditor(item = null) {
+      resetItemEditorForm();
+      if (item) {
+        document.getElementById('edit-item-id').value = item.id;
+        document.getElementById('item-editor-title').textContent = 'アイテム編集';
+        document.querySelector(`input[name="itemStatus"][value="${item.status || 'owned'}"]`).checked = true;
+        document.getElementById('edit-item-category').value = item.category;
+        document.getElementById('edit-item-name').value = item.name || '';
+        document.getElementById('edit-item-memo').value = item.memo || '';
+        document.querySelectorAll('input[name="itemSeason"]').forEach(cb => {
+          cb.checked = (item.seasons || []).includes(cb.value);
+        });
+        renderEditDims(item.category, item.dims || {});
+        if (item.photo) loadStudioImage(item.photo, true);
+      }
+      const m = document.getElementById('modal-item-editor');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    async function saveCurrentItem(keepOpen = false) {
+      if (studio.canvas.width === 0) { showToast('画像を選択してください'); return; }
+      const id = document.getElementById('edit-item-id').value;
+      const existing = state.items.find(i => i.id === id);
+      const dims = {};
+      document.querySelectorAll('.edit-dim-inp').forEach(inp => {
+        if (inp.value.trim()) dims[inp.dataset.dim] = inp.value.trim();
+      });
+      const seasons = Array.from(document.querySelectorAll('input[name="itemSeason"]:checked')).map(c => c.value);
+      const itemObj = {
+        id: id || ('item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
+        status: document.querySelector('input[name="itemStatus"]:checked').value,
+        category: document.getElementById('edit-item-category').value,
+        seasons: seasons.length ? seasons : ['春', '秋'],
+        name: document.getElementById('edit-item-name').value.trim(),
+        memo: document.getElementById('edit-item-memo').value.trim(),
+        photo: exportAutoTrimmedPNG(),
+        dims,
+        inLaundry: existing ? !!existing.inLaundry : false,
+        createdAt: existing ? existing.createdAt : Date.now()
+      };
+      await dbPut('items', itemObj);
+      await loadAllFromDB();
+      renderCloset(); renderPicker(); renderStage();
+
+      if (keepOpen) {
+        resetItemEditorForm();
+        showToast('保存しました。続けて次の服を登録できます');
+      } else {
+        document.getElementById('modal-item-editor').classList.add('hidden');
+        document.getElementById('modal-item-editor').classList.remove('flex');
+        showToast(id ? 'アイテムを更新しました' : 'アイテムを登録しました');
+      }
+    }
+
+    document.getElementById('btn-open-add-item').addEventListener('click', () => openItemEditor(null));
+    document.getElementById('btn-close-item-editor').addEventListener('click', () => {
+      document.getElementById('modal-item-editor').classList.add('hidden');
+      document.getElementById('modal-item-editor').classList.remove('flex');
+    });
+    document.getElementById('btn-trigger-item-photo').addEventListener('click', () => document.getElementById('input-item-photo').click());
+    document.getElementById('studio-empty').addEventListener('click', () => document.getElementById('input-item-photo').click());
+    document.getElementById('input-item-photo').addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => loadStudioImage(ev.target.result, true);
+      reader.readAsDataURL(f);
+      e.target.value = '';
+    });
+
+    document.getElementById('form-item-meta').addEventListener('submit', (e) => { e.preventDefault(); saveCurrentItem(false); });
+    document.getElementById('btn-save-and-continue').addEventListener('click', () => saveCurrentItem(true));
+
+    // =========================================================
+    // 11.5. NEW FEATURE A：オフライン説明文パース（日本語実寸抽出）
+    // =========================================================
+    function normalizeMeasurementText(raw) {
+      return raw
+        .replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+        .replace(/[Ａ-Ｚａ-ｚ]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+        .replace(/．/g, '.')
+        .replace(/[：＝]/g, ':')
+        .replace(/　/g, ' ');
+    }
+
+    function parseJapaneseMeasurements(rawText) {
+      const text = normalizeMeasurementText(rawText);
+      const result = { dims: {}, inferredCategory: null, inferredSeasons: [] };
+
+      // カテゴリ推定（明確なキーワード）
+      if (/(デニム|ジーンズ|パンツ|スラックス|チノ|カーゴ|ショーツ|ボトムス|トラウザー)/.test(text)) {
+        result.inferredCategory = 'ボトムス';
+      } else if (/(ジャケット|コート|ブルゾン|ダウン|マウンテンパーカー|アウター|カバーオール|スタジャン)/.test(text)) {
+        result.inferredCategory = 'アウター';
+      } else if (/(スニーカー|ブーツ|ローファー|革靴|シューズ|サンダル)/.test(text)) {
+        result.inferredCategory = '靴';
+      } else if (/(キャップ|ニット帽|ビーニー|ハット|ベルト|バッグ|サングラス|時計|マフラー)/.test(text)) {
+        result.inferredCategory = '小物';
+      } else if (/(シャツ|Tシャツ|カットソー|ニット|セーター|ベスト|スウェット|パーカー|カーディガン|トップス)/.test(text)) {
+        result.inferredCategory = 'トップス';
+      }
+
+      // 季節ヒント推定
+      if (/夏|半袖|リネン|涼し/.test(text)) result.inferredSeasons.push('夏');
+      if (/冬|ダウン|ウール|メルトン|厚手|裏起毛|フリース/.test(text)) result.inferredSeasons.push('冬');
+      if (/春|秋|オールシーズン|通年/.test(text)) { result.inferredSeasons.push('春', '秋'); }
+
+      const numPat = '(?:約\\s*)?(\\d{2,3}(?:\\.\\d)?)\\s*(?:cm|センチ)?';
+      const sep = '[\\s:：=・\\-]*';
+
+      const matchVal = (regex) => {
+        const m = text.match(regex);
+        return m ? m[1] : null;
+      };
+
+      const lengthVal = matchVal(new RegExp(`(?:着丈|身丈|総丈)${sep}${numPat}`, 'i'));
+      const widthVal = matchVal(new RegExp(`(?:脇下身幅|チェスト幅|身幅)${sep}${numPat}`, 'i'));
+      const shoulderVal = matchVal(new RegExp(`(?:肩幅|ショルダー)${sep}${numPat}`, 'i'));
+      const inseamVal = matchVal(new RegExp(`(?:股下|レングス|インシーム)${sep}${numPat}`, 'i'));
+      const thighVal = matchVal(new RegExp(`(?:わたり幅|渡り幅|ワタリ幅|ワタリ|もも幅|腿幅|太もも幅)${sep}${numPat}`, 'i'));
+      const hemVal = matchVal(new RegExp(`(?:裾幅|裾口|すそ幅)${sep}${numPat}`, 'i'));
+
+      // ウエスト（平置き表記の場合は2倍して胴回りcmに変換）
+      let waistVal = null;
+      const waistFlatMatch = text.match(new RegExp(`(?:ウエスト|ウェスト|\\bW\\b)${sep}(?:平置き|平置)${sep}${numPat}`, 'i'));
+      if (waistFlatMatch) {
+        const n = parseFloat(waistFlatMatch[1]);
+        waistVal = n < 55 ? String(Math.round(n * 2 * 10) / 10) : waistFlatMatch[1];
+      } else {
+        const wRaw = matchVal(new RegExp(`(?:ウエスト|ウェスト|\\bW\\b)${sep}${numPat}`, 'i'));
+        if (wRaw) {
+          const n = parseFloat(wRaw);
+          waistVal = (n >= 28 && n <= 50 && /平置き|平置/.test(text)) ? String(Math.round(n * 2 * 10) / 10) : wRaw;
+        }
+      }
+
+      if (lengthVal) result.dims.length = lengthVal;
+      if (widthVal) result.dims.width = widthVal;
+      if (shoulderVal) result.dims.shoulder = shoulderVal;
+      if (waistVal) result.dims.waist = waistVal;
+      if (inseamVal) result.dims.inseam = inseamVal;
+      if (thighVal) result.dims.thigh = thighVal;
+      if (hemVal) result.dims.hem = hemVal;
+
+      // ボトムス寸法が見つかったらカテゴリをボトムスに自動切替
+      if (!result.inferredCategory && (waistVal || inseamVal || thighVal || hemVal)) {
+        result.inferredCategory = 'ボトムス';
+      }
+
+      return result;
+    }
+
+    document.getElementById('btn-parse-desc').addEventListener('click', () => {
+      const raw = document.getElementById('input-desc-parse').value.trim();
+      const fb = document.getElementById('desc-parse-feedback');
+      if (!raw) {
+        showToast('説明文を貼り付けてください');
+        return;
+      }
+
+      const parsed = parseJapaneseMeasurements(raw);
+      const catSelect = document.getElementById('edit-item-category');
+
+      // 現在の入力済み寸法を退避
+      const currentDims = {};
+      document.querySelectorAll('.edit-dim-inp').forEach(inp => {
+        if (inp.value.trim()) currentDims[inp.dataset.dim] = inp.value.trim();
+      });
+
+      if (parsed.inferredCategory && parsed.inferredCategory !== catSelect.value) {
+        catSelect.value = parsed.inferredCategory;
+      }
+      const mergedDims = { ...currentDims, ...parsed.dims };
+      renderEditDims(catSelect.value, mergedDims);
+
+      if (parsed.inferredSeasons.length > 0) {
+        const uniq = Array.from(new Set(parsed.inferredSeasons));
+        document.querySelectorAll('input[name="itemSeason"]').forEach(cb => {
+          cb.checked = uniq.includes(cb.value);
+        });
+      }
+
+      const labelMap = {
+        length: '着丈', width: '身幅', shoulder: '肩幅',
+        waist: 'ウエスト', inseam: '股下', thigh: 'わたり幅', hem: '裾幅'
+      };
+      const foundLabels = Object.entries(parsed.dims).map(([k, v]) => `${labelMap[k]} ${v}cm`);
+
+      fb.classList.remove('hidden');
+      if (foundLabels.length > 0) {
+        fb.textContent = `${foundLabels.join('・')} を自動入力しました${parsed.inferredCategory ? `（カテゴリ: ${parsed.inferredCategory}）` : ''}`;
+      } else if (parsed.inferredCategory) {
+        fb.textContent = `寸法の数値は見つかりませんでしたが、カテゴリを「${parsed.inferredCategory}」に設定しました`;
+      } else {
+        fb.textContent = '抽出できる寸法が見つかりませんでした。「着丈64」「股下70」などの表記を含むテキストを貼り付けてください。';
+      }
+    });
+
+    // =========================================================
+    // 11.6. NEW FEATURE B：任意無料APIキーによる「AIで写真から自動入力」
+    // =========================================================
+    document.getElementById('btn-go-api-settings').addEventListener('click', () => {
+      document.getElementById('modal-item-editor').classList.add('hidden');
+      document.getElementById('modal-item-editor').classList.remove('flex');
+      renderProfileModal();
+      const pm = document.getElementById('modal-profile');
+      pm.classList.remove('hidden'); pm.classList.add('flex');
+      setTimeout(() => {
+        const inp = document.getElementById('prof-api-key');
+        inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        inp.focus();
+      }, 150);
+    });
+
+    document.getElementById('btn-ai-photo-autofill').addEventListener('click', async () => {
+      const apiKey = (state.profile.apiKey || '').trim();
+      const missingBanner = document.getElementById('ai-key-missing-banner');
+
+      if (!apiKey) {
+        missingBanner.classList.remove('hidden');
+        return;
+      }
+      missingBanner.classList.add('hidden');
+
+      if (studio.canvas.width === 0) {
+        showToast('先にアイテム画像を選択してください');
+        return;
+      }
+
+      const btn = document.getElementById('btn-ai-photo-autofill');
+      const icon = document.getElementById('ai-autofill-icon');
+      const spinner = document.getElementById('ai-autofill-spinner');
+      const label = document.getElementById('ai-autofill-label');
+
+      btn.disabled = true;
+      icon.classList.add('hidden');
+      spinner.classList.remove('hidden');
+      label.textContent = '画像を解析中...';
+
+      try {
+        const base64Data = studio.canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        const prompt = `この衣服の写真を解析し、以下のJSON形式のみで回答してください（マークダウン記法は不要）。
+{
+  "name": "簡潔な日本語のアイテム名（例：ネイビー クルーネックニット）",
+  "category": "アウター" | "トップス" | "インナー" | "ボトムス" | "靴" | "小物",
+  "seasons": ["春", "夏", "秋", "冬"] から該当する季節の配列,
+  "memo": "色・柄・素材感・シルエットの簡潔な特徴メモ（30文字以内）"
+}`;
+
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: 'image/jpeg', data: base64Data } }
+              ]
+            }],
+            generationConfig: { response_mime_type: 'application/json' }
+          })
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`APIエラー (${res.status}): ${errText.slice(0, 80)}`);
+        }
+
+        const json = await res.json();
+        const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+        const parsed = JSON.parse(cleaned);
+
+        // 既に入力されている寸法は保持
+        const preservedDims = {};
+        document.querySelectorAll('.edit-dim-inp').forEach(inp => {
+          if (inp.value.trim()) preservedDims[inp.dataset.dim] = inp.value.trim();
+        });
+
+        if (parsed.name) document.getElementById('edit-item-name').value = parsed.name;
+        if (parsed.memo) document.getElementById('edit-item-memo').value = parsed.memo;
+        if (parsed.category && CATEGORIES.includes(parsed.category)) {
+          document.getElementById('edit-item-category').value = parsed.category;
+          renderEditDims(parsed.category, preservedDims);
+        }
+        if (Array.isArray(parsed.seasons) && parsed.seasons.length > 0) {
+          document.querySelectorAll('input[name="itemSeason"]').forEach(cb => {
+            cb.checked = parsed.seasons.includes(cb.value);
+          });
+        }
+
+        showToast('写真からアイテム情報を自動入力しました');
+      } catch (err) {
+        console.error(err);
+        showToast('AI解析に失敗しました。APIキーや通信状態を確認してください');
+      } finally {
+        btn.disabled = false;
+        icon.classList.remove('hidden');
+        spinner.classList.add('hidden');
+        label.textContent = 'AIで写真から自動入力';
+      }
+    });
+
+    // =========================================================
+    // 12. マイ体型 ＆ 設定モーダル
+    // =========================================================
+    let currentBodyAngle = 'front';
+    function renderProfileModal() {
+      const p = state.profile;
+      document.getElementById('prof-height').value = p.height || '';
+      document.getElementById('prof-weight').value = p.weight || '';
+      document.getElementById('prof-shoulder').value = p.shoulder || '';
+      document.getElementById('prof-waist').value = p.waist || '';
+      document.getElementById('prof-inseam').value = p.inseam || '';
+      document.getElementById('prof-api-key').value = p.apiKey || '';
+
+      ['front', 'side'].forEach(ang => {
+        const img = document.getElementById(`prof-img-${ang}`);
+        const slot = document.querySelector(`[data-angle="${ang}"]`);
+        const del = slot.querySelector(`[data-del-angle="${ang}"]`);
+        const ph = slot.querySelector('.slot-ph');
+        if (p.photos[ang]) {
+          img.src = p.photos[ang];
+          img.classList.remove('hidden'); del.classList.remove('hidden'); ph.classList.add('hidden');
+        } else {
+          img.classList.add('hidden'); del.classList.add('hidden'); ph.classList.remove('hidden');
+        }
+      });
+    }
+
+    document.getElementById('btn-open-profile').addEventListener('click', () => {
+      renderProfileModal();
+      const m = document.getElementById('modal-profile');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    });
+    document.getElementById('btn-close-profile').addEventListener('click', () => {
+      document.getElementById('modal-profile').classList.add('hidden');
+      document.getElementById('modal-profile').classList.remove('flex');
+    });
+
+    document.querySelectorAll('.body-photo-slot').forEach(slot => {
+      slot.addEventListener('click', (e) => {
+        if (e.target.closest('[data-del-angle]')) return;
+        currentBodyAngle = slot.dataset.angle;
+        document.getElementById('input-body-photo').click();
+      });
+    });
+    document.querySelectorAll('[data-del-angle]').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        state.profile.photos[btn.dataset.delAngle] = '';
+        await dbPut('profile', { key: 'main', data: state.profile });
+        renderProfileModal(); renderStage();
+      });
+    });
+    document.getElementById('input-body-photo').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      state.profile.photos[currentBodyAngle] = await compressPhotoFile(f, 900);
+      await dbPut('profile', { key: 'main', data: state.profile });
+      renderProfileModal(); renderStage();
+      showToast('全身写真を登録しました');
+      e.target.value = '';
+    });
+
+    document.getElementById('form-profile').addEventListener('submit', async (e) => {
+      e.preventDefault();
+    function copyAllItemsPrompt() {
+      const owned = state.items.filter(i => i.status !== 'wishlist');
+      if (owned.length === 0) { showToast('手持ちの服が登録されていません'); return; }
+      const listStr = owned.map(i => `- [${i.category}] ${i.name || 'アイテム'} (${(i.seasons || []).join('/')}) ${formatDims(i).join(', ')} ${i.memo || ''}`).join('\n');
+      copyText(`あなたはプロのスタイリストです。以下の体型と手持ち服リストから、実寸バランスと色合わせの良いおすすめコーデを3パターン提案してください。\n\n【体型】身長${state.profile.height || '?'}cm / 股下${state.profile.inseam || '?'}cm\n\n【手持ち服】\n${listStr}`);
+    }
+
+    document.getElementById('btn-copy-all-items-prompt').addEventListener('click', copyAllItemsPrompt);
+    document.getElementById('btn-header-copy-all').addEventListener('click', copyAllItemsPrompt);
+
+    document.getElementById('btn-save-api-key').addEventListener('click', async () => {
+      state.profile.apiKey = document.getElementById('prof-api-key').value.trim();
+      await dbPut('profile', { key: 'main', data: state.profile });
+      showToast(state.profile.apiKey ? 'Gemini APIキーを端末内に保存しました' : 'APIキーが空のためクリアしました');
+    });
+
+    document.getElementById('btn-clear-api-key').addEventListener('click', async () => {
+      state.profile.apiKey = '';
+      document.getElementById('prof-api-key').value = '';
+      await dbPut('profile', { key: 'main', data: state.profile });
+      showToast('APIキーを削除しました');
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const payload = { items: state.items, outfits: state.outfits, calendarLogs: Object.values(state.calendarMap), profile: state.profile };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `archive-closet-${toDateKey(new Date())}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSONバックアップを書き出しました');
+    });
+    document.getElementById('btn-import-json').addEventListener('click', () => document.getElementById('input-import-json').click());
+    document.getElementById('input-import-json').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const d = JSON.parse(await f.text());
+        if (Array.isArray(d.items)) for (const it of d.items) await dbPut('items', it);
+        if (Array.isArray(d.outfits)) for (const o of d.outfits) await dbPut('outfits', o);
+        const cals = d.calendarLogs || d.calendar;
+        if (Array.isArray(cals)) for (const c of cals) await dbPut('calendarLogs', c);
+        if (d.profile) await dbPut('profile', { key: 'main', data: d.profile });
+        await loadAllFromDB();
+        renderStage(); renderPicker(); renderCloset(); renderOutfitsGallery(); renderCalendar();
+        showToast('データを復元しました');
+      } catch {
+        showToast('JSONの読み込みに失敗しました');
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-reset-all').addEventListener('click', async () => {
+      if (!(await askConfirm('すべてのデータを初期化しますか？'))) return;
+      await Promise.all([dbClear('items'), dbClear('outfits'), dbClear('calendarLogs'), dbClear('profile')]);
+      CATEGORIES.forEach(c => state.worn[c] = null);
+      state.transforms = {};
+      await loadAllFromDB();
+      renderStage(); renderPicker(); renderCloset(); renderOutfitsGallery(); renderCalendar();
+      showToast('全データを初期化しました');
+    });
+
+    // =========================================================
+    // 13. サンプルクローゼット生成（9点・検討中1点含む＋コーデ2件＋カレンダー1件）
+    // =========================================================
+    function drawSampleGarmentPNG(type) {
+      const c = document.createElement('canvas');
+      c.width = 320; c.height = 360;
+      const ctx = c.getContext('2d');
+      ctx.lineJoin = 'round'; ctx.lineWidth = 2.5;
+
+      if (type === 'jacket') {
+        ctx.fillStyle = '#2B2B2B'; ctx.strokeStyle = '#141414';
+        ctx.beginPath();
+        ctx.moveTo(96, 48); ctx.lineTo(136, 36); ctx.lineTo(184, 36); ctx.lineTo(224, 48);
+        ctx.lineTo(282, 192); ctx.lineTo(244, 206); ctx.lineTo(218, 128);
+        ctx.lineTo(218, 282); ctx.lineTo(102, 282); ctx.lineTo(102, 128);
+        ctx.lineTo(76, 206); ctx.lineTo(38, 192); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#70706C'; ctx.beginPath(); ctx.moveTo(160, 42); ctx.lineTo(160, 282); ctx.stroke();
+      } else if (type === 'vest') {
+        ctx.fillStyle = '#4A4944'; ctx.strokeStyle = '#242420';
+        ctx.beginPath();
+        ctx.moveTo(104, 46); ctx.lineTo(134, 42); ctx.lineTo(160, 92); ctx.lineTo(186, 42); ctx.lineTo(216, 46);
+        ctx.lineTo(226, 134); ctx.lineTo(214, 276); ctx.lineTo(106, 276); ctx.lineTo(94, 134); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else if (type === 'shirt') {
+        ctx.fillStyle = '#5A5852'; ctx.strokeStyle = '#262624';
+        ctx.beginPath();
+        ctx.moveTo(98, 50); ctx.lineTo(138, 36); ctx.lineTo(160, 54); ctx.lineTo(182, 36); ctx.lineTo(222, 50);
+        ctx.lineTo(280, 188); ctx.lineTo(242, 202); ctx.lineTo(216, 130);
+        ctx.lineTo(216, 294); ctx.lineTo(104, 294); ctx.lineTo(104, 130);
+        ctx.lineTo(78, 202); ctx.lineTo(40, 188); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(246,246,244,0.22)'; ctx.lineWidth = 6;
+        [108, 162, 216, 268].forEach(y => { ctx.beginPath(); ctx.moveTo(106, y); ctx.lineTo(214, y); ctx.stroke(); });
+        [134, 186].forEach(x => { ctx.beginPath(); ctx.moveTo(x, 48); ctx.lineTo(x, 290); ctx.stroke(); });
+      } else if (type === 'whitetee') {
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#B8B8B2';
+        ctx.beginPath();
+        ctx.moveTo(100, 50); ctx.quadraticCurveTo(160, 72, 220, 50);
+        ctx.lineTo(274, 116); ctx.lineTo(242, 146); ctx.lineTo(216, 122);
+        ctx.lineTo(216, 304); ctx.lineTo(104, 304); ctx.lineTo(104, 122);
+        ctx.lineTo(78, 146); ctx.lineTo(46, 116); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else if (type === 'indigo') {
+        ctx.fillStyle = '#2D3E52'; ctx.strokeStyle = '#182433';
+        ctx.beginPath();
+        ctx.moveTo(96, 28); ctx.lineTo(224, 28); ctx.lineTo(240, 338);
+        ctx.lineTo(174, 338); ctx.lineTo(160, 144); ctx.lineTo(146, 338); ctx.lineTo(80, 338); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else if (type === 'flare') {
+        ctx.fillStyle = '#3C3F42'; ctx.strokeStyle = '#1A1A1A';
+        ctx.beginPath();
+        ctx.moveTo(102, 28); ctx.lineTo(218, 28); ctx.lineTo(220, 180); ctx.lineTo(256, 338);
+        ctx.lineTo(172, 338); ctx.lineTo(160, 144); ctx.lineTo(148, 338); ctx.lineTo(64, 338); ctx.lineTo(100, 180); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else if (type === 'suede') {
+        ctx.fillStyle = '#5B5E47'; ctx.strokeStyle = '#2E3024';
+        [72, 174].forEach(ox => {
+          ctx.beginPath(); ctx.roundRect(ox, 126, 74, 114, 18); ctx.fill(); ctx.stroke();
+        });
+      } else if (type === 'sneaker') {
+        ctx.fillStyle = '#E8E8E4'; ctx.strokeStyle = '#70706C';
+        [72, 174].forEach(ox => {
+          ctx.beginPath(); ctx.roundRect(ox, 126, 74, 114, 20); ctx.fill(); ctx.stroke();
+        });
+      } else if (type === 'beanie') {
+        ctx.fillStyle = '#262626'; ctx.strokeStyle = '#141414';
+        ctx.beginPath();
+        ctx.arc(160, 195, 68, Math.PI, 0);
+        ctx.lineTo(228, 224); ctx.lineTo(92, 224); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      }
+      return c.toDataURL('image/png');
+    }
+
+    async function loadDemoData() {
+      const now = Date.now();
+      const samples = [
+        { id: 'smp_jacket', status: 'owned', category: 'アウター', seasons: ['秋', '冬'], name: 'ショートメルトンジャケット', memo: 'チャコール / 短丈ボックス', photo: drawSampleGarmentPNG('jacket'), dims: { length: '62', width: '58', shoulder: '48' }, inLaundry: false, createdAt: now + 1 },
+        { id: 'smp_vest', status: 'owned', category: 'トップス', seasons: ['春', '秋', '冬'], name: 'Vネックニットベスト', memo: 'チャコールグレー / ウール混', photo: drawSampleGarmentPNG('vest'), dims: { length: '61', width: '54', shoulder: '42' }, inLaundry: false, createdAt: now + 2 },
+        { id: 'smp_shirt', status: 'owned', category: 'トップス', seasons: ['春', '秋', '冬'], name: 'オンブレチェックシャツ', memo: 'スモークグレー / レーヨン', photo: drawSampleGarmentPNG('shirt'), dims: { length: '68', width: '57', shoulder: '47' }, inLaundry: false, createdAt: now + 3 },
+        { id: 'smp_tee', status: 'owned', category: 'インナー', seasons: ['春', '夏', '秋', '冬'], name: 'ヘビーウェイト白Tシャツ', memo: 'ホワイト / 9oz', photo: drawSampleGarmentPNG('whitetee'), dims: { length: '66', width: '53', shoulder: '45' }, inLaundry: false, createdAt: now + 4 },
+        { id: 'smp_indigo', status: 'owned', category: 'ボトムス', seasons: ['春', '夏', '秋', '冬'], name: 'インディゴストレートデニム', memo: 'リジッド / 14oz', photo: drawSampleGarmentPNG('indigo'), dims: { waist: '74', inseam: '70', thigh: '31', hem: '21' }, inLaundry: false, createdAt: now + 5 },
+        { id: 'smp_flare', status: 'wishlist', category: 'ボトムス', seasons: ['春', '秋', '冬'], name: 'フェードブラック フレアデニム', memo: '購入検討中 / 裾広がり', photo: drawSampleGarmentPNG('flare'), dims: { waist: '74', inseam: '72', thigh: '29', hem: '25' }, inLaundry: false, createdAt: now + 6 },
+        { id: 'smp_suede', status: 'owned', category: '靴', seasons: ['春', '秋', '冬'], name: 'オリーブスエード革靴', memo: 'プレーントゥ / 26.5cm', photo: drawSampleGarmentPNG('suede'), dims: {}, inLaundry: false, createdAt: now + 7 },
+        { id: 'smp_sneaker', status: 'owned', category: '靴', seasons: ['春', '夏', '秋', '冬'], name: 'オフホワイト ローカットスニーカー', memo: 'キャンバス / 26.5cm', photo: drawSampleGarmentPNG('sneaker'), dims: {}, inLaundry: false, createdAt: now + 8 },
+        { id: 'smp_beanie', status: 'owned', category: '小物', seasons: ['秋', '冬'], name: 'リブニット帽', memo: 'ブラック / ウール', photo: drawSampleGarmentPNG('beanie'), dims: {}, inLaundry: false, createdAt: now + 9 }
+      ];
+
+      for (const it of samples) await dbPut('items', it);
+
+      state.profile = { ...state.profile, height: '168', weight: '55', shoulder: '44', waist: '72', inseam: '68' };
+      await dbPut('profile', { key: 'main', data: state.profile });
+      await loadAllFromDB();
+
+      state.worn = { 'アウター': 'smp_jacket', 'トップス': null, 'インナー': 'smp_tee', 'ボトムス': 'smp_indigo', '靴': 'smp_suede', '小物': 'smp_beanie' };
+      state.styles.innerTuck = true;
+      const snap1 = await captureStageSnapshot();
+      await dbPut('outfits', {
+        id: 'smp_outfit_1', title: 'ショートジャケット×インディゴデニム', tags: ['普段使い', 'お出かけ'],
+        memo: '白Tをタックインして脚長バランスに', image: snap1,
+        itemsMap: { ...state.worn }, styles: { ...state.styles }, transforms: {}, createdAt: now + 10
+      });
+
+      state.worn = { 'アウター': null, 'トップス': 'smp_vest', 'インナー': 'smp_tee', 'ボトムス': 'smp_indigo', '靴': 'smp_sneaker', '小物': null };
+      state.styles.innerTuck = false;
+      const snap2 = await captureStageSnapshot();
+      await dbPut('outfits', {
+        id: 'smp_outfit_2', title: 'ニットベスト×白Tレイヤード', tags: ['普段使い', 'ちょい寒い日'],
+        memo: 'ベストの下から白Tをわずかに覗かせる', image: snap2,
+        itemsMap: { ...state.worn }, styles: { ...state.styles }, transforms: {}, createdAt: now + 20
+      });
+
+      await dbPut('calendarLogs', {
+        date: toDateKey(new Date()), image: snap1, outfitId: 'smp_outfit_1',
+        itemsMap: { 'アウター': 'smp_jacket', 'インナー': 'smp_tee', 'ボトムス': 'smp_indigo', '靴': 'smp_suede', '小物': 'smp_beanie' },
+        styles: { innerTuck: true }, weather: '晴れ 18℃', memo: '外出', updatedAt: now
+      });
+
+      await loadAllFromDB();
+      renderStage(); renderPicker(); renderCloset(); renderOutfitsGallery(); renderCalendar();
+      showToast('サンプルクローゼットを読み込みました');
+    }
+
+    document.getElementById('btn-load-demo').addEventListener('click', loadDemoData);
+
+    // =========================================================
+    // 14. 起動初期化
+    // =========================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        await initDB();
+        await loadAllFromDB();
+      } catch (err) {
+        console.error('DB Init Error:', err);
+      }
+      renderStage();
+      renderPicker();
+    });
+  </script>
+</body>
+</html>
