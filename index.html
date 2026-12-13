@@ -141,7 +141,7 @@
   <div id="app-shell" class="w-full max-w-[480px] app-height bg-base flex flex-col relative border-x border-hairline">
 
     <!-- ==================== 上部ヘッダー ==================== -->
-    <header class="sticky top-0 z-30 bg-base/95 backdrop-blur-xs border-b border-hairline px-4 h-12 flex items-center justify-between shrink-0">
+    <header class="sticky top-0 z-30 bg-base/95 backdrop-blur-sm border-b border-hairline px-4 h-12 flex items-center justify-between shrink-0">
       <div class="flex items-center gap-2.5">
         <span class="w-5 h-5 border border-ink flex items-center justify-center text-[9px] font-bold tracking-widest text-ink">AC</span>
         <h1 class="text-xs font-bold tracking-[0.16em] text-ink uppercase">ARCHIVE CLOSET</h1>
@@ -386,7 +386,7 @@
     </main>
 
     <!-- ==================== 下部固定4タブナビゲーション ==================== -->
-    <nav class="fixed bottom-0 w-full max-w-[480px] z-30 bg-base/95 backdrop-blur-xs border-t border-hairline bottom-bar-safe">
+    <nav class="fixed bottom-0 w-full max-w-[480px] z-30 bg-base/95 backdrop-blur-sm border-t border-hairline bottom-bar-safe">
       <div class="grid grid-cols-4 h-14">
         <button data-tab="dressup" type="button" class="nav-tab-btn flex flex-col items-center justify-center text-ink transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
@@ -541,7 +541,7 @@
             </div>
           </div>
 
-          <!-- NEW FEATURE B：任意無料APIキーによる「AIで写真から自動入力」 -->
+          <!-- 任意無料APIキーによる「AIで写真から自動入力」 -->
           <div class="space-y-1.5 pt-1">
             <button type="button" id="btn-ai-photo-autofill" class="w-full py-2 px-3 rounded-sharp bg-surface border border-ink text-ink text-[11px] font-semibold flex items-center justify-center gap-1.5 active:bg-subtle transition disabled:opacity-50">
               <svg id="ai-autofill-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
@@ -565,7 +565,7 @@
             </div>
           </div>
 
-          <!-- NEW FEATURE A：オフライン説明文パース（フリマ・通販テキストから寸法一括抽出） -->
+          <!-- オフライン説明文パース（フリマ・通販テキストから寸法一括抽出） -->
           <div class="bg-base rounded-sharp p-2.5 border border-hairline space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-semibold text-ink">フリマ・通販の説明文から自動入力</span>
@@ -1155,7 +1155,14 @@
       if (confirmResolver) confirmResolver(true);
     });
 
-    function copyText(text) {
+    async function copyText(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          showToast('クリップボードにコピーしました');
+          return;
+        }
+      } catch {}
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.style.position = 'fixed';
@@ -3083,7 +3090,7 @@ ${itemLines}`;
     document.getElementById('btn-save-and-continue').addEventListener('click', () => saveCurrentItem(true));
 
     // =========================================================
-    // 11.5. NEW FEATURE A：オフライン説明文パース（日本語実寸抽出）
+    // 11.5. オフライン説明文パース（日本語実寸抽出）
     // =========================================================
     function normalizeMeasurementText(raw) {
       return raw
@@ -3208,7 +3215,7 @@ ${itemLines}`;
     });
 
     // =========================================================
-    // 11.6. NEW FEATURE B：任意無料APIキーによる「AIで写真から自動入力」
+    // 11.6. 任意無料APIキーによる「AIで写真から自動入力」
     // =========================================================
     document.getElementById('btn-go-api-settings').addEventListener('click', () => {
       document.getElementById('modal-item-editor').classList.add('hidden');
@@ -3378,6 +3385,21 @@ ${itemLines}`;
 
     document.getElementById('form-profile').addEventListener('submit', async (e) => {
       e.preventDefault();
+      state.profile.height = document.getElementById('prof-height').value.trim();
+      state.profile.weight = document.getElementById('prof-weight').value.trim();
+      state.profile.shoulder = document.getElementById('prof-shoulder').value.trim();
+      state.profile.waist = document.getElementById('prof-waist').value.trim();
+      state.profile.inseam = document.getElementById('prof-inseam').value.trim();
+      await dbPut('profile', { key: 'main', data: state.profile });
+      renderStage();
+      showToast('体型データを保存しました');
+    });
+
+    document.getElementById('btn-copy-measure-prompt').addEventListener('click', () => {
+      const h = state.profile.height || '〇〇';
+      copyText(`添付する正面・横向きの全身写真から、私の大まかな体型寸法を推定してください。\n身長は ${h}cm です。\n\n以下の項目をそれぞれ「約〇〇cm」の形式で一覧にしてください：\n- 肩幅\n- ウエスト\n- 股下\n- 全体的な体型バランスや似合いやすいトップス着丈・パンツシルエットの傾向`);
+    });
+
     function copyAllItemsPrompt() {
       const owned = state.items.filter(i => i.status !== 'wishlist');
       if (owned.length === 0) { showToast('手持ちの服が登録されていません'); return; }
@@ -3570,7 +3592,7 @@ ${itemLines}`;
     // =========================================================
     // 14. 起動初期化
     // =========================================================
-    window.addEventListener('DOMContentLoaded', async () => {
+    async function bootApp() {
       try {
         await initDB();
         await loadAllFromDB();
@@ -3579,7 +3601,13 @@ ${itemLines}`;
       }
       renderStage();
       renderPicker();
-    });
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
   </script>
 </body>
 </html>
