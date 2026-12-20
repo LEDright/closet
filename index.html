@@ -61,7 +61,7 @@
     .pt-safe-top { padding-top: max(0.75rem, env(safe-area-inset-top)); }
     .tabular-nums { font-variant-numeric: tabular-nums; }
 
-    #lightbox-stage {
+    #lightbox-stage, #studio-canvas {
       touch-action: none;
       -webkit-user-select: none;
       user-select: none;
@@ -200,18 +200,102 @@
       </section>
 
       <!-- =========================================================
-           タブ3：アイテム（切り抜き不要のクローゼット＆着回し逆引き）
+           タブ3：着せ替え（自動背景透過・置き画＆重ね着ボード）
+      ========================================================= -->
+      <section id="view-studio" class="hidden p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-hairline pb-2.5 gap-2">
+          <div>
+            <h2 class="text-xs font-bold tracking-[0.12em] text-ink uppercase">STYLING</h2>
+            <p class="text-[10px] text-muted mt-0.5">背景を自動で抜いてコーデを組めます</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <!-- 背景トーン切替 -->
+            <div class="flex items-center gap-1 bg-surface border border-hairline rounded-sharp px-1.5 py-1">
+              <button type="button" data-studio-bg="#F6F6F4" class="studio-bg-btn w-4 h-4 rounded-full bg-[#F6F6F4] border border-ink" aria-label="オフホワイト背景"></button>
+              <button type="button" data-studio-bg="#FFFFFF" class="studio-bg-btn w-4 h-4 rounded-full bg-[#FFFFFF] border border-hairline" aria-label="ホワイト背景"></button>
+              <button type="button" data-studio-bg="#E7E6E0" class="studio-bg-btn w-4 h-4 rounded-full bg-[#E7E6E0] border border-hairline" aria-label="ウォームグレー背景"></button>
+            </div>
+            <button id="btn-studio-arrange" type="button" class="px-2 py-1 rounded-sharp bg-surface border border-hairline text-[10px] font-medium text-ink active:bg-subtle">整列</button>
+            <button id="btn-studio-clear" type="button" class="px-2 py-1 rounded-sharp bg-surface border border-hairline text-[10px] font-medium text-muted active:bg-subtle">クリア</button>
+          </div>
+        </div>
+
+        <!-- 3:4 キャンバスエリア -->
+        <div class="relative w-full aspect-[3/4] rounded-panel border border-hairline overflow-hidden bg-base">
+          <canvas id="studio-canvas" class="w-full h-full block"></canvas>
+          <div id="studio-empty-hint" class="absolute inset-0 pointer-events-none flex flex-col items-center justify-center text-center p-6 space-y-1.5">
+            <svg class="w-6 h-6 text-muted/70" fill="none" stroke="currentColor" stroke-width="1.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6a2 2 0 112 2c0 1.2-2 1.8-2 3l-8 5.5h16L12 11" />
+            </svg>
+            <p class="text-[11px] font-semibold text-ink/70">下のアイテムをタップして着せ替え</p>
+            <p class="text-[10px] text-muted">自動で背景を切り抜き・ドラッグ＆2本指でサイズ調整</p>
+          </div>
+          <div id="studio-loading-badge" class="hidden absolute top-2 right-2 px-2 py-1 bg-ink/80 text-surface text-[9px] font-medium rounded-sharp">透過処理中...</div>
+        </div>
+
+        <!-- 選択中アイテムのミニ調整バー（アイテム選択時のみ表示） -->
+        <div id="studio-selected-bar" class="hidden bg-surface rounded-panel border border-hairline p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="studio-sel-name" class="text-[11px] font-semibold text-ink truncate">アイテム</span>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="btn-studio-layer-down" type="button" class="px-2 py-1 rounded-sharp bg-base border border-hairline text-[10px] font-medium text-ink active:bg-subtle">後ろへ</button>
+              <button id="btn-studio-layer-up" type="button" class="px-2 py-1 rounded-sharp bg-base border border-hairline text-[10px] font-medium text-ink active:bg-subtle">前へ</button>
+              <button id="btn-studio-layer-rm" type="button" class="px-2 py-1 rounded-sharp bg-base border border-hairline text-[10px] font-medium text-muted active:bg-subtle">外す</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] text-muted w-11 shrink-0">サイズ</span>
+            <input id="studio-sel-scale" type="range" min="15" max="92" value="46" class="flex-1 accent-[#1A1A1A] h-1.5" />
+            <span id="studio-sel-scale-val" class="text-[10px] text-muted tabular-nums w-8 text-right">46%</span>
+          </div>
+
+          <div class="flex items-center gap-2 pt-1 border-t border-hairline">
+            <button id="btn-studio-cutout-toggle" type="button" class="px-2 py-1 rounded-sharp border text-[10px] font-semibold shrink-0 transition bg-ink text-surface border-ink">透過 ON</button>
+            <span class="text-[10px] text-muted shrink-0">抜け具合</span>
+            <input id="studio-sel-sens" type="range" min="5" max="75" value="26" class="flex-1 accent-[#1A1A1A] h-1.5" />
+            <span id="studio-sel-sens-val" class="text-[10px] text-muted tabular-nums w-6 text-right">26</span>
+          </div>
+        </div>
+
+        <!-- 保存ボタン -->
+        <button id="btn-studio-save-look" type="button" class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85 transition">
+          このコーデを保存する
+        </button>
+
+        <!-- アイテム選択ピッカー（1タップ着脱・よく着る順＋季節） -->
+        <div class="space-y-2 pt-1">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-semibold text-ink">アイテムをタップして追加・入替</span>
+              <span class="text-[9px] text-muted">よく着る順</span>
+            </div>
+            <button id="btn-studio-wishlist" type="button" class="px-2 py-0.5 rounded-sharp bg-surface border border-hairline text-[10px] font-medium text-muted shrink-0">検討中も表示</button>
+          </div>
+          <div id="studio-cat-tabs" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
+          <div id="studio-season-tabs" class="flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
+          <div id="studio-item-grid" class="grid grid-cols-3 gap-2"></div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           タブ4：アイテム（クローゼット＆着回し逆引き）
       ========================================================= -->
       <section id="view-items" class="hidden p-4 space-y-3">
-        <div class="flex items-center justify-between border-b border-hairline pb-2.5">
+        <div class="flex items-center justify-between border-b border-hairline pb-2.5 gap-2">
           <div>
             <h2 class="text-xs font-bold tracking-[0.12em] text-ink uppercase">ITEMS</h2>
             <p id="closet-count-label" class="text-[10px] text-muted mt-0.5 tabular-nums">手持ち: 0着 / 検討中: 0着</p>
           </div>
-          <button id="btn-open-add-item" type="button" class="px-3 py-1.5 rounded-sharp bg-ink text-surface text-[10px] font-semibold active:opacity-85 transition flex items-center gap-1">
-            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
-            <span>アイテム登録</span>
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-open-bulk-items" type="button" class="px-2.5 py-1.5 rounded-sharp bg-surface border border-ink text-ink text-[10px] font-semibold active:bg-subtle transition">
+              まとめて登録
+            </button>
+            <button id="btn-open-add-item" type="button" class="px-2.5 py-1.5 rounded-sharp bg-ink text-surface text-[10px] font-semibold active:opacity-85 transition flex items-center gap-1">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
+              <span>登録</span>
+            </button>
+          </div>
         </div>
 
         <!-- 手持ち / 検討中 セグメント -->
@@ -245,9 +329,9 @@
 
     </main>
 
-    <!-- ==================== 下部固定3タブナビゲーション ==================== -->
+    <!-- ==================== 下部固定4タブナビゲーション ==================== -->
     <nav class="fixed bottom-0 w-full max-w-[480px] z-30 bg-base/95 backdrop-blur-sm border-t border-hairline bottom-bar-safe">
-      <div class="grid grid-cols-3 h-14">
+      <div class="grid grid-cols-4 h-14">
         <button data-tab="folders" type="button" class="nav-tab-btn flex flex-col items-center justify-center text-ink transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a1 1 0 011-1h5l2 2h9a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V7z" />
@@ -260,6 +344,13 @@
             <path stroke-linecap="round" d="M8 3v4M16 3v4M3 10h18" />
           </svg>
           <span class="text-[10px] font-medium mt-1">カレンダー</span>
+        </button>
+        <button data-tab="studio" type="button" class="nav-tab-btn flex flex-col items-center justify-center text-muted transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <rect x="4" y="3" width="16" height="18" rx="1" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 8h6M9 12h6M10 16h4" />
+          </svg>
+          <span class="text-[10px] font-medium mt-1">着せ替え</span>
         </button>
         <button data-tab="items" type="button" class="nav-tab-btn flex flex-col items-center justify-center text-muted transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
@@ -558,6 +649,104 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル7.5：アイテム一括登録モーダル（複数枚まとめて追加）
+  ========================================================= -->
+  <div id="modal-bulk-items" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/50">
+    <div class="bg-surface w-full max-w-[480px] rounded-t-panel sm:rounded-panel border border-hairline max-h-[94dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-hairline bg-base flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-xs font-bold tracking-wide text-ink">アイテムをまとめて登録</h3>
+          <p class="text-[9px] text-muted mt-0.5">写真を選んでカテゴリだけ決めれば一括保存できます</p>
+        </div>
+        <button id="btn-close-bulk-items" type="button" class="w-7 h-7 rounded-sharp bg-surface border border-hairline text-muted flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+
+      <div class="overflow-y-auto p-4 space-y-4 flex-1">
+        <!-- 共通の初期設定 -->
+        <div class="bg-base rounded-sharp p-3 border border-hairline space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold text-ink">初期設定（追加する写真に自動適用）</span>
+            <button type="button" id="btn-bulk-apply-all" class="hidden px-2 py-0.5 rounded-sharp bg-surface border border-ink text-ink text-[9px] font-semibold active:bg-subtle">下の全写真に一括反映</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[9px] text-muted mb-1">ステータス</label>
+              <select id="bulk-default-status" class="w-full px-2 py-1.5 rounded-sharp bg-surface border border-hairline text-xs font-medium text-ink focus:outline-none">
+                <option value="owned" selected>手持ち</option>
+                <option value="wishlist">検討中</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[9px] text-muted mb-1">カテゴリ</label>
+              <select id="bulk-default-category" class="w-full px-2 py-1.5 rounded-sharp bg-surface border border-hairline text-xs font-medium text-ink focus:outline-none">
+                <option value="アウター">アウター</option>
+                <option value="トップス" selected>トップス</option>
+                <option value="インナー">インナー</option>
+                <option value="ボトムス">ボトムス</option>
+                <option value="靴">靴</option>
+                <option value="小物">小物</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[9px] text-muted mb-1">季節（複数選択可）</label>
+            <div class="grid grid-cols-4 gap-1.5">
+              <label class="flex items-center justify-center py-1 rounded-sharp border border-hairline bg-surface text-[10px] font-medium cursor-pointer has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:border-ink transition">
+                <input type="checkbox" name="bulkSeason" value="春" checked class="hidden" />
+                <span>春</span>
+              </label>
+              <label class="flex items-center justify-center py-1 rounded-sharp border border-hairline bg-surface text-[10px] font-medium cursor-pointer has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:border-ink transition">
+                <input type="checkbox" name="bulkSeason" value="夏" class="hidden" />
+                <span>夏</span>
+              </label>
+              <label class="flex items-center justify-center py-1 rounded-sharp border border-hairline bg-surface text-[10px] font-medium cursor-pointer has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:border-ink transition">
+                <input type="checkbox" name="bulkSeason" value="秋" checked class="hidden" />
+                <span>秋</span>
+              </label>
+              <label class="flex items-center justify-center py-1 rounded-sharp border border-hairline bg-surface text-[10px] font-medium cursor-pointer has-[:checked]:bg-ink has-[:checked]:text-surface has-[:checked]:border-ink transition">
+                <input type="checkbox" name="bulkSeason" value="冬" class="hidden" />
+                <span>冬</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 写真選択エリア -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span id="bulk-count-label" class="text-[11px] font-semibold text-ink tabular-nums">選択中の写真: 0枚</span>
+            <button type="button" id="btn-trigger-bulk-photos" class="px-2.5 py-1 rounded-sharp bg-base border border-hairline text-[10px] font-medium text-ink active:bg-subtle">写真を追加</button>
+            <input type="file" id="input-bulk-photos" accept="image/*" multiple class="hidden" />
+          </div>
+
+          <div id="bulk-photos-empty" class="w-full h-36 rounded-sharp border border-dashed border-hairline bg-base flex flex-col items-center justify-center text-center p-4 space-y-1 cursor-pointer active:bg-subtle">
+            <svg class="w-6 h-6 text-muted" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <rect x="3" y="5" width="18" height="14" rx="1" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <p class="text-[11px] font-semibold text-ink">タップして複数枚まとめて選択</p>
+            <p class="text-[10px] text-muted">カテゴリは1枚ずつ変更可能・名前は空欄OK</p>
+          </div>
+
+          <div id="bulk-loading-bar" class="hidden px-3 py-2 rounded-sharp bg-base border border-ink text-[10px] font-medium text-ink text-center tabular-nums">読み込み中...</div>
+
+          <!-- 選択済み写真の個別編集リスト -->
+          <div id="bulk-items-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- 下部保存バー -->
+      <div class="px-4 py-3 border-t border-hairline bg-base shrink-0 bottom-bar-safe">
+        <button id="btn-bulk-save-submit" type="button" disabled class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85 transition disabled:opacity-40 tabular-nums">
+          0着をまとめて登録する
+        </button>
       </div>
     </div>
   </div>
@@ -1141,7 +1330,7 @@
     // =========================================================
     function switchTab(tab) {
       state.activeTab = tab;
-      ['folders', 'calendar', 'items'].forEach(t => {
+      ['folders', 'calendar', 'studio', 'items'].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.nav-tab-btn').forEach(btn => {
@@ -1154,6 +1343,7 @@
       });
       if (tab === 'folders') renderFoldersView();
       if (tab === 'calendar') renderCalendar();
+      if (tab === 'studio') renderStudioView();
       if (tab === 'items') renderCloset();
     }
 
@@ -1164,6 +1354,7 @@
     function renderAllViews() {
       renderFoldersView();
       renderCalendar();
+      renderStudioView();
       renderCloset();
     }
 
@@ -1849,13 +2040,13 @@
       renderLookEditorItemPicker();
     });
 
-    function openLookEditor({ look = null, presetDate = null, presetFolderId = null, presetItemIds = null } = {}) {
+    function openLookEditor({ look = null, presetDate = null, presetFolderId = null, presetItemIds = null, presetImages = null } = {}) {
       document.getElementById('form-look-editor').reset();
       document.getElementById('edit-look-id').value = look ? look.id : '';
       document.getElementById('look-editor-title').textContent = look ? 'コーデを編集' : 'コーデ写真を登録';
       document.getElementById('look-inline-new-folder').value = '';
 
-      lookEditorState.images = look ? [...getLookImages(look)] : [];
+      lookEditorState.images = look ? [...getLookImages(look)] : (Array.isArray(presetImages) ? [...presetImages] : []);
       lookEditorState.selectedFolderIds = look ? [...(look.folderIds || [])] : (presetFolderId ? [presetFolderId] : []);
       lookEditorState.selectedItemIds = look ? getValidItemIds(look.itemIds) : getValidItemIds(presetItemIds);
       lookEditorState.pickerCat = 'すべて';
@@ -2172,7 +2363,848 @@
     });
 
     // =========================================================
-    // 8. タブ3：アイテム（切り抜き不要クローゼット＆着回し逆引き）
+    // 7.5. タブ3：着せ替え（自動背景透過 ＆ 置き画・重ね着ボード）
+    // =========================================================
+    const studio = {
+      bg: '#F6F6F4',
+      layers: [], // { uid, itemId, category, x, y, w, z, cutout, sensitivity, cache, manual }
+      selectedUid: null,
+      pickerCat: 'すべて',
+      pickerSeason: 'すべて',
+      showWishlist: false,
+      pointers: new Map(),
+      gesture: null,
+      cutoutCache: new Map(),
+      sensTimer: null
+    };
+
+    const STUDIO_CAT_Z = {
+      'ボトムス': 1,
+      'インナー': 2,
+      'トップス': 3,
+      'アウター': 4,
+      '靴': 5,
+      '小物': 6
+    };
+
+    function loadHtmlImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    function computeAutoCutout(img, sensitivity) {
+      const maxDim = 640;
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      w = Math.max(1, w);
+      h = Math.max(1, h);
+
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, w, h);
+
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+
+      // すでに透過PNGの場合は背景削除をスキップして余白トリミングのみ実施
+      let borderTotal = 0, borderTrans = 0;
+      const sampleR = [], sampleG = [], sampleB = [];
+      for (let x = 0; x < w; x += 2) {
+        for (const y of [0, h - 1]) {
+          const o = (y * w + x) * 4;
+          borderTotal++;
+          if (data[o + 3] < 25) borderTrans++;
+          else { sampleR.push(data[o]); sampleG.push(data[o + 1]); sampleB.push(data[o + 2]); }
+        }
+      }
+      for (let y = 1; y < h - 1; y += 2) {
+        for (const x of [0, w - 1]) {
+          const o = (y * w + x) * 4;
+          borderTotal++;
+          if (data[o + 3] < 25) borderTrans++;
+          else { sampleR.push(data[o]); sampleG.push(data[o + 1]); sampleB.push(data[o + 2]); }
+        }
+      }
+
+      const alreadyTransparent = borderTotal > 0 && (borderTrans / borderTotal) > 0.15;
+
+      if (!alreadyTransparent && sampleR.length > 0) {
+        sampleR.sort((a, b) => a - b);
+        sampleG.sort((a, b) => a - b);
+        sampleB.sort((a, b) => a - b);
+        const mid = Math.floor(sampleR.length / 2);
+        const bgR = sampleR[mid], bgG = sampleG[mid], bgB = sampleB[mid];
+        const bgMax = Math.max(bgR, bgG, bgB), bgMin = Math.min(bgR, bgG, bgB);
+        const bgLum = 0.299 * bgR + 0.587 * bgG + 0.114 * bgB;
+        const isBrightNeutralBg = bgLum > 195 && (bgMax - bgMin) < 24;
+
+        const runFlood = (thresh, shadowBoost) => {
+          const total = w * h;
+          const isBg = new Uint8Array(total);
+          const visited = new Uint8Array(total);
+          const queue = new Int32Array(total);
+          let head = 0, tail = 0;
+
+          const threshSq = thresh * thresh;
+          const shadowThreshSq = (thresh * 1.48) * (thresh * 1.48);
+
+          const isMatch = (idx) => {
+            const o = idx * 4;
+            if (data[o + 3] < 20) return true;
+            const r = data[o], g = data[o + 1], b = data[o + 2];
+            const dr = r - bgR, dg = g - bgG, db = b - bgB;
+            const dSq = dr * dr + dg * dg + db * db;
+            if (dSq <= threshSq) return true;
+            if (shadowBoost && isBrightNeutralBg && dSq <= shadowThreshSq) {
+              const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              if ((mx - mn) < 20 && lum > 155 && lum <= bgLum + 12) {
+                if (Math.abs((r - g) - (bgR - bgG)) < 14 && Math.abs((g - b) - (bgG - bgB)) < 14) {
+                  return true;
+                }
+              }
+            }
+            return false;
+          };
+
+          const enqueue = (idx) => {
+            if (!visited[idx] && isMatch(idx)) {
+              visited[idx] = 1;
+              isBg[idx] = 1;
+              queue[tail++] = idx;
+            }
+          };
+
+          for (let x = 0; x < w; x++) { enqueue(x); enqueue((h - 1) * w + x); }
+          for (let y = 1; y < h - 1; y++) { enqueue(y * w); enqueue(y * w + (w - 1)); }
+
+          while (head < tail) {
+            const cur = queue[head++];
+            const cx = cur % w;
+            const cy = (cur - cx) / w;
+            if (cx > 0) enqueue(cur - 1);
+            if (cx < w - 1) enqueue(cur + 1);
+            if (cy > 0) enqueue(cur - w);
+            if (cy < h - 1) enqueue(cur + w);
+          }
+
+          return { isBg, bgCount: tail };
+        };
+
+        const baseThresh = 6 + sensitivity * 1.05;
+        let res = runFlood(baseThresh, true);
+        const total = w * h;
+
+        // 白い服などで抜けすぎた場合は自動で弱めて再計算
+        if (res.bgCount > total * 0.96) {
+          res = runFlood(Math.max(8, baseThresh * 0.4), false);
+        }
+
+        if (res.bgCount <= total * 0.96) {
+          const isBg = res.isBg;
+          for (let i = 0; i < total; i++) {
+            if (isBg[i]) data[i * 4 + 3] = 0;
+          }
+          // 1px境界のアンチエイリアス（白いフチの軽減）
+          const softMax = baseThresh * 1.85;
+          const softSpan = Math.max(10, softMax - baseThresh);
+          for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+              const i = y * w + x;
+              if (isBg[i]) continue;
+              if (isBg[i - 1] || isBg[i + 1] || isBg[i - w] || isBg[i + w]) {
+                const o = i * 4;
+                const dr = data[o] - bgR, dg = data[o + 1] - bgG, db = data[o + 2] - bgB;
+                const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+                if (dist < softMax) {
+                  const t = Math.max(0.25, Math.min(1, (dist - baseThresh * 0.85) / softSpan));
+                  data[o + 3] = Math.round(data[o + 3] * t);
+                }
+              }
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+        }
+      }
+
+      // 透明余白を自動トリミング（4pxパディング）
+      let minX = w, minY = h, maxX = -1, maxY = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (data[(y * w + x) * 4 + 3] > 20) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      if (maxX < minX || maxY < minY) {
+        return { img: c, w, h, ratio: h / w };
+      }
+
+      const pad = 4;
+      const sx = Math.max(0, minX - pad);
+      const sy = Math.max(0, minY - pad);
+      const sw = Math.min(w - sx, (maxX - minX + 1) + pad * 2);
+      const sh = Math.min(h - sy, (maxY - minY + 1) + pad * 2);
+
+      const trimmed = document.createElement('canvas');
+      trimmed.width = sw; trimmed.height = sh;
+      trimmed.getContext('2d').drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh);
+      return { img: trimmed, w: sw, h: sh, ratio: sh / sw };
+    }
+
+    async function getStudioItemCutout(item, enabled, sensitivity) {
+      const key = `${item.id}_${item.photo.length}_${item.photo.slice(-20)}_${enabled ? 1 : 0}_${enabled ? sensitivity : 0}`;
+      if (studio.cutoutCache.has(key)) return studio.cutoutCache.get(key);
+
+      const img = await loadHtmlImage(item.photo);
+      let result;
+      if (!enabled) {
+        const c = document.createElement('canvas');
+        const maxDim = 640;
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+          else { w = Math.round(w * maxDim / h); h = maxDim; }
+        }
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        result = { img: c, w, h, ratio: h / w };
+      } else {
+        result = computeAutoCutout(img, sensitivity);
+      }
+
+      if (studio.cutoutCache.size > 60) {
+        const firstKey = studio.cutoutCache.keys().next().value;
+        studio.cutoutCache.delete(firstKey);
+      }
+      studio.cutoutCache.set(key, result);
+      return result;
+    }
+
+    function autoArrangeStudio() {
+      const uppers = studio.layers
+        .filter(l => ['インナー', 'トップス', 'アウター'].includes(l.category))
+        .sort((a, b) => (STUDIO_CAT_Z[a.category] || 3) - (STUDIO_CAT_Z[b.category] || 3));
+      const bottoms = studio.layers.filter(l => l.category === 'ボトムス');
+      const shoes = studio.layers.filter(l => l.category === '靴');
+      const accs = studio.layers.filter(l => l.category === '小物');
+
+      if (uppers.length === 1) {
+        uppers[0].x = 0.50;
+        uppers[0].y = 0.28;
+        uppers[0].w = uppers[0].category === 'アウター' ? 0.52 : 0.46;
+        uppers[0].z = STUDIO_CAT_Z[uppers[0].category] || 3;
+      } else if (uppers.length === 2) {
+        // インナー／トップスを右寄り、アウター等を左寄りに自然な重なりで配置
+        uppers[0].x = 0.58; uppers[0].y = 0.27; uppers[0].w = 0.42; uppers[0].z = 2;
+        uppers[1].x = 0.39; uppers[1].y = 0.29; uppers[1].w = 0.46; uppers[1].z = 4;
+      } else if (uppers.length >= 3) {
+        uppers.forEach((l, idx) => {
+          l.x = 0.27 + idx * (0.46 / Math.max(1, uppers.length - 1));
+          l.y = 0.28;
+          l.w = 0.38;
+          l.z = 2 + idx;
+        });
+      }
+
+      bottoms.forEach(l => {
+        l.x = 0.50;
+        l.y = 0.62;
+        l.w = 0.44;
+        l.z = 1; // タックアウト前提でトップスの下層に自然に配置
+      });
+
+      shoes.forEach(l => {
+        l.x = 0.50;
+        l.y = 0.87;
+        l.w = 0.27;
+        l.z = 5;
+      });
+
+      const accSlots = [
+        { x: 0.83, y: 0.22 },
+        { x: 0.83, y: 0.44 },
+        { x: 0.83, y: 0.66 },
+        { x: 0.17, y: 0.66 }
+      ];
+      accs.forEach((l, idx) => {
+        const slot = accSlots[idx % accSlots.length];
+        l.x = slot.x;
+        l.y = slot.y;
+        l.w = 0.21;
+        l.z = 6 + idx;
+      });
+
+      studio.layers.forEach(l => { l.manual = false; });
+      renderStudioCanvas();
+      renderStudioSelectedBar();
+    }
+
+    function getNewStudioLayerPlacement(category) {
+      const z = STUDIO_CAT_Z[category] || 3;
+      if (category === 'ボトムス') {
+        return { x: 0.50, y: 0.62, w: 0.44, z: 1 };
+      }
+      if (category === '靴') {
+        return { x: 0.50, y: 0.87, w: 0.27, z: 5 };
+      }
+      if (category === '小物') {
+        const accSlots = [
+          { x: 0.83, y: 0.22 },
+          { x: 0.83, y: 0.44 },
+          { x: 0.83, y: 0.66 },
+          { x: 0.17, y: 0.66 }
+        ];
+        const existingAccs = studio.layers.filter(l => l.category === '小物');
+        let bestSlot = accSlots[0];
+        let bestDist = -1;
+        for (const slot of accSlots) {
+          const minDist = existingAccs.length === 0
+            ? 99
+            : existingAccs.reduce((m, l) => Math.min(m, Math.hypot(l.x - slot.x, l.y - slot.y)), 99);
+          if (minDist > bestDist) {
+            bestDist = minDist;
+            bestSlot = slot;
+          }
+        }
+        const maxZ = studio.layers.reduce((m, l) => Math.max(m, l.z), 5);
+        return { x: bestSlot.x, y: bestSlot.y, w: 0.21, z: maxZ + 1 };
+      }
+
+      // 上半身カテゴリ（インナー / トップス / アウター）
+      const uppers = studio.layers.filter(l => ['インナー', 'トップス', 'アウター'].includes(l.category));
+      if (uppers.length === 0) {
+        return { x: 0.50, y: 0.28, w: category === 'アウター' ? 0.52 : 0.46, z };
+      }
+      if (uppers.length === 1) {
+        const other = uppers[0];
+        const newIsOuter = (STUDIO_CAT_Z[category] || 3) > (STUDIO_CAT_Z[other.category] || 3);
+        if (!other.manual) {
+          // 既存アイテムがまだ手動調整されていなければ自然に左右へずらす
+          other.x = newIsOuter ? 0.58 : 0.39;
+          other.y = newIsOuter ? 0.27 : 0.29;
+          return {
+            x: newIsOuter ? 0.39 : 0.58,
+            y: newIsOuter ? 0.29 : 0.27,
+            w: newIsOuter ? 0.46 : 0.42,
+            z
+          };
+        }
+        // 手動調整済みの服は動かさず、空いている側に新規アイテムだけ置く
+        const placeRight = other.x <= 0.50;
+        return {
+          x: placeRight ? 0.64 : 0.36,
+          y: 0.28,
+          w: category === 'アウター' ? 0.48 : 0.43,
+          z
+        };
+      }
+      // すでに2着以上ある場合は一番空いている横位置へ
+      const candidates = [0.27, 0.50, 0.73];
+      let bestX = 0.50, bestMin = -1;
+      for (const cx of candidates) {
+        const md = uppers.reduce((m, l) => Math.min(m, Math.abs(l.x - cx)), 99);
+        if (md > bestMin) { bestMin = md; bestX = cx; }
+      }
+      return { x: bestX, y: 0.28, w: 0.38, z };
+    }
+
+    async function addStudioItem(item, selectAfter = true) {
+      if (!item) return;
+      const badge = document.getElementById('studio-loading-badge');
+      badge.classList.remove('hidden');
+
+      try {
+        const existingIdx = studio.layers.findIndex(l => l.itemId === item.id);
+        if (existingIdx >= 0) {
+          if (selectAfter) {
+            studio.selectedUid = studio.layers[existingIdx].uid;
+            renderStudioCanvas();
+            renderStudioSelectedBar();
+          }
+          return;
+        }
+
+        // 小物以外の主要カテゴリは1タップで入れ替え（着せ替えしやすく）
+        let replacedLayer = null;
+        if (item.category !== '小物') {
+          const sameCatIdx = studio.layers.findIndex(l => l.category === item.category);
+          if (sameCatIdx >= 0) {
+            replacedLayer = studio.layers[sameCatIdx];
+            studio.layers.splice(sameCatIdx, 1);
+          }
+        } else if (studio.layers.filter(l => l.category === '小物').length >= 4) {
+          showToast('小物は4点まで配置できます');
+          return;
+        }
+
+        const cutout = await getStudioItemCutout(item, true, 26);
+        const pos = replacedLayer
+          ? { x: replacedLayer.x, y: replacedLayer.y, w: replacedLayer.w, z: replacedLayer.z }
+          : getNewStudioLayerPlacement(item.category);
+
+        const newLayer = {
+          uid: 'ly_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          itemId: item.id,
+          category: item.category,
+          x: pos.x,
+          y: pos.y,
+          w: pos.w,
+          z: pos.z,
+          cutout: true,
+          sensitivity: 26,
+          cache: cutout,
+          manual: replacedLayer ? !!replacedLayer.manual : false
+        };
+        studio.layers.push(newLayer);
+
+        studio.selectedUid = selectAfter ? newLayer.uid : null;
+        renderStudioView();
+      } catch {
+        showToast('画像の読み込みに失敗しました');
+      } finally {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function removeStudioItemById(itemId) {
+      const before = studio.layers.length;
+      studio.layers = studio.layers.filter(l => l.itemId !== itemId);
+      if (studio.layers.length !== before) {
+        if (!studio.layers.some(l => l.uid === studio.selectedUid)) studio.selectedUid = null;
+      }
+    }
+
+    function clearStudioBoard(toast = true) {
+      studio.layers = [];
+      studio.selectedUid = null;
+      studio.cutoutCache.clear();
+      renderStudioView();
+      if (toast) showToast('キャンバスをクリアしました');
+    }
+
+    function getLayerRectOnCanvas(layer, cw, ch) {
+      const drawW = layer.w * cw;
+      const ratio = layer.cache ? layer.cache.ratio : 1;
+      const drawH = drawW * ratio;
+      const dx = layer.x * cw - drawW / 2;
+      const dy = layer.y * ch - drawH / 2;
+      return { dx, dy, drawW, drawH };
+    }
+
+    function drawStudioToCanvas(targetCanvas, cw, ch, showSelection) {
+      const ctx = targetCanvas.getContext('2d');
+      ctx.fillStyle = studio.bg;
+      ctx.fillRect(0, 0, cw, ch);
+
+      const ordered = studio.layers.slice().sort((a, b) => a.z - b.z);
+      for (const layer of ordered) {
+        if (!layer.cache || !layer.cache.img) continue;
+        const { dx, dy, drawW, drawH } = getLayerRectOnCanvas(layer, cw, ch);
+        ctx.drawImage(layer.cache.img, dx, dy, drawW, drawH);
+
+        if (showSelection && layer.uid === studio.selectedUid) {
+          ctx.save();
+          ctx.strokeStyle = '#1A1A1A';
+          ctx.lineWidth = Math.max(1.5, cw / 360);
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(dx - 3, dy - 3, drawW + 6, drawH + 6);
+          ctx.setLineDash([]);
+          const hs = Math.max(6, cw / 72);
+          ctx.fillStyle = '#1A1A1A';
+          [
+            [dx - 3, dy - 3],
+            [dx + drawW + 3, dy - 3],
+            [dx - 3, dy + drawH + 3],
+            [dx + drawW + 3, dy + drawH + 3]
+          ].forEach(([hx, hy]) => ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs));
+          ctx.restore();
+        }
+      }
+    }
+
+    function renderStudioCanvas() {
+      const canvas = document.getElementById('studio-canvas');
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = Math.round(450 * dpr);
+      const ch = Math.round(600 * dpr);
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+      drawStudioToCanvas(canvas, cw, ch, true);
+      document.getElementById('studio-empty-hint').classList.toggle('hidden', studio.layers.length > 0);
+    }
+
+    function renderStudioSelectedBar() {
+      const bar = document.getElementById('studio-selected-bar');
+      const layer = studio.layers.find(l => l.uid === studio.selectedUid);
+      if (!layer) {
+        bar.classList.add('hidden');
+        return;
+      }
+      const item = state.items.find(i => i.id === layer.itemId);
+      bar.classList.remove('hidden');
+      document.getElementById('studio-sel-name').textContent = item ? (item.name || item.category) : layer.category;
+
+      const scalePct = Math.round(layer.w * 100);
+      document.getElementById('studio-sel-scale').value = String(scalePct);
+      document.getElementById('studio-sel-scale-val').textContent = `${scalePct}%`;
+
+      const toggleBtn = document.getElementById('btn-studio-cutout-toggle');
+      toggleBtn.textContent = layer.cutout ? '透過 ON' : '透過 OFF';
+      toggleBtn.className = `px-2 py-1 rounded-sharp border text-[10px] font-semibold shrink-0 transition ${layer.cutout ? 'bg-ink text-surface border-ink' : 'bg-base text-muted border-hairline'}`;
+
+      const sensInp = document.getElementById('studio-sel-sens');
+      sensInp.value = String(layer.sensitivity);
+      sensInp.disabled = !layer.cutout;
+      sensInp.classList.toggle('opacity-40', !layer.cutout);
+      document.getElementById('studio-sel-sens-val').textContent = String(layer.sensitivity);
+    }
+
+    function renderStudioPicker() {
+      const wishBtn = document.getElementById('btn-studio-wishlist');
+      wishBtn.className = `px-2 py-0.5 rounded-sharp border text-[10px] font-medium transition ${studio.showWishlist ? 'bg-ink text-surface border-ink' : 'bg-surface border-hairline text-muted'}`;
+
+      const catBox = document.getElementById('studio-cat-tabs');
+      catBox.innerHTML = ['すべて', ...CATEGORIES].map(c => {
+        const on = studio.pickerCat === c;
+        return `<button type="button" data-scat="${c}" class="shrink-0 px-2.5 py-1 rounded-sharp text-[10px] font-medium border transition ${on ? 'bg-ink text-surface border-ink font-semibold' : 'bg-surface border-hairline text-muted'}">${c}</button>`;
+      }).join('');
+      catBox.querySelectorAll('[data-scat]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          studio.pickerCat = btn.dataset.scat;
+          renderStudioPicker();
+        });
+      });
+
+      const seasonBox = document.getElementById('studio-season-tabs');
+      seasonBox.innerHTML = ['すべて', '春', '夏', '秋', '冬'].map(s => {
+        const on = studio.pickerSeason === s;
+        return `<button type="button" data-sseason="${s}" class="shrink-0 px-2.5 py-0.5 rounded-sharp text-[10px] border transition ${on ? 'bg-ink text-surface border-ink font-semibold' : 'bg-surface border-hairline text-muted'}">${s === 'すべて' ? '季節: すべて' : s}</button>`;
+      }).join('');
+      seasonBox.querySelectorAll('[data-sseason]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          studio.pickerSeason = btn.dataset.sseason;
+          renderStudioPicker();
+        });
+      });
+
+      const grid = document.getElementById('studio-item-grid');
+      const activeItemIds = new Set(studio.layers.map(l => l.itemId));
+      const statsMap = {};
+      state.items.forEach(i => { statsMap[i.id] = getItemWearStats(i.id); });
+
+      const list = state.items
+        .filter(i => {
+          if (!studio.showWishlist && i.status === 'wishlist' && !activeItemIds.has(i.id)) return false;
+          if (studio.pickerCat !== 'すべて' && i.category !== studio.pickerCat) return false;
+          if (studio.pickerSeason !== 'すべて' && !(i.seasons || []).includes(studio.pickerSeason)) return false;
+          return true;
+        })
+        .sort((a, b) => {
+          const sa = statsMap[a.id];
+          const sb = statsMap[b.id];
+          if (sb.count !== sa.count) return sb.count - sa.count;
+          const da = sa.lastDate || '';
+          const db = sb.lastDate || '';
+          if (db !== da) return db.localeCompare(da);
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-3 py-8 text-center text-[11px] text-muted bg-surface border border-hairline rounded-sharp">${state.items.length === 0 ? 'アイテムタブから服を登録してください' : '該当するアイテムがありません'}</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(i => {
+        const on = activeItemIds.has(i.id);
+        const wearCount = statsMap[i.id].count;
+        return `
+          <button type="button" data-studio-pick="${i.id}" class="relative rounded-sharp bg-surface border ${on ? 'border-ink ring-1 ring-ink' : 'border-hairline'} overflow-hidden flex flex-col text-left active:opacity-80 transition">
+            <div class="w-full aspect-[3/4] bg-base overflow-hidden relative">
+              <img src="${i.photo}" class="w-full h-full object-cover" />
+              ${i.status === 'wishlist' ? `<span class="absolute top-1 left-1 px-1 py-0.5 bg-surface/90 border border-ink text-[8px] font-semibold text-ink leading-none">検討</span>` : ''}
+              ${on ? `<span class="absolute top-1 right-1 w-5 h-5 bg-ink text-surface flex items-center justify-center"><svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg></span>` : ''}
+            </div>
+            <div class="p-1.5 w-full">
+              <p class="text-[10px] font-medium text-ink truncate">${escapeHtml(i.name || i.category)}</p>
+              <p class="text-[8px] text-muted tabular-nums">${wearCount > 0 ? `着用 ${wearCount}回` : i.category}</p>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-studio-pick]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.studioPick;
+          const idx = studio.layers.findIndex(l => l.itemId === id);
+          if (idx >= 0) {
+            const removed = studio.layers.splice(idx, 1)[0];
+            if (studio.selectedUid === removed.uid) studio.selectedUid = null;
+            renderStudioView();
+          } else {
+            const item = state.items.find(x => x.id === id);
+            if (item) await addStudioItem(item, true);
+          }
+        });
+      });
+    }
+
+    function renderStudioView() {
+      // 削除済みアイテムがレイヤーに残っていれば除外
+      const validIds = new Set(state.items.map(i => i.id));
+      studio.layers = studio.layers.filter(l => validIds.has(l.itemId));
+      if (!studio.layers.some(l => l.uid === studio.selectedUid)) studio.selectedUid = null;
+
+      document.querySelectorAll('.studio-bg-btn').forEach(btn => {
+        const on = btn.dataset.studioBg === studio.bg;
+        btn.classList.toggle('border-ink', on);
+        btn.classList.toggle('ring-1', on);
+        btn.classList.toggle('ring-ink', on);
+        btn.classList.toggle('border-hairline', !on);
+      });
+
+      renderStudioCanvas();
+      renderStudioSelectedBar();
+      renderStudioPicker();
+    }
+
+    // キャンバス上のアルファ判定付きヒットテスト
+    function hitTestStudioLayer(nx, ny) {
+      const cw = 450, ch = 600;
+      const px = nx * cw, py = ny * ch;
+      const ordered = studio.layers.slice().sort((a, b) => b.z - a.z);
+
+      for (const layer of ordered) {
+        if (!layer.cache || !layer.cache.img) continue;
+        const { dx, dy, drawW, drawH } = getLayerRectOnCanvas(layer, cw, ch);
+        if (px < dx || px > dx + drawW || py < dy || py > dy + drawH) continue;
+
+        // 透過済み画像の場合、透明ピクセルなら下の服へ貫通させる
+        if (layer.cutout && layer.cache.img instanceof HTMLCanvasElement) {
+          const ix = Math.min(layer.cache.w - 1, Math.max(0, Math.floor(((px - dx) / drawW) * layer.cache.w)));
+          const iy = Math.min(layer.cache.h - 1, Math.max(0, Math.floor(((py - dy) / drawH) * layer.cache.h)));
+          const alpha = layer.cache.img.getContext('2d').getImageData(ix, iy, 1, 1).data[3];
+          if (alpha < 15) continue;
+        }
+        return layer;
+      }
+      return null;
+    }
+
+    const studioCanvas = document.getElementById('studio-canvas');
+    studioCanvas.addEventListener('pointerdown', (e) => {
+      studioCanvas.setPointerCapture(e.pointerId);
+      const rect = studioCanvas.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
+      const ny = (e.clientY - rect.top) / Math.max(1, rect.height);
+      studio.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (studio.pointers.size === 1) {
+        const hit = hitTestStudioLayer(nx, ny);
+        if (hit) {
+          studio.selectedUid = hit.uid;
+          studio.gesture = {
+            mode: 'drag',
+            uid: hit.uid,
+            startX: e.clientX,
+            startY: e.clientY,
+            origX: hit.x,
+            origY: hit.y,
+            rectW: Math.max(1, rect.width),
+            rectH: Math.max(1, rect.height)
+          };
+        } else {
+          studio.selectedUid = null;
+          studio.gesture = null;
+        }
+        renderStudioCanvas();
+        renderStudioSelectedBar();
+      } else if (studio.pointers.size === 2 && studio.selectedUid) {
+        const layer = studio.layers.find(l => l.uid === studio.selectedUid);
+        if (layer) {
+          const pts = Array.from(studio.pointers.values());
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          studio.gesture = {
+            mode: 'pinch',
+            uid: layer.uid,
+            startDist: Math.max(10, dist),
+            origW: layer.w
+          };
+        }
+      }
+    });
+
+    studioCanvas.addEventListener('pointermove', (e) => {
+      if (!studio.pointers.has(e.pointerId) || !studio.gesture) return;
+      studio.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const layer = studio.layers.find(l => l.uid === studio.gesture.uid);
+      if (!layer) return;
+
+      if (studio.gesture.mode === 'drag' && studio.pointers.size === 1) {
+        const dx = (e.clientX - studio.gesture.startX) / studio.gesture.rectW;
+        const dy = (e.clientY - studio.gesture.startY) / studio.gesture.rectH;
+        if (Math.abs(dx) > 0.005 || Math.abs(dy) > 0.005) layer.manual = true;
+        layer.x = Math.max(0.05, Math.min(0.95, studio.gesture.origX + dx));
+        layer.y = Math.max(0.05, Math.min(0.95, studio.gesture.origY + dy));
+        renderStudioCanvas();
+      } else if (studio.gesture.mode === 'pinch' && studio.pointers.size === 2) {
+        const pts = Array.from(studio.pointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        layer.w = Math.max(0.15, Math.min(0.92, studio.gesture.origW * (dist / studio.gesture.startDist)));
+        layer.manual = true;
+        renderStudioCanvas();
+        renderStudioSelectedBar();
+      }
+    });
+
+    function handleStudioPointerEnd(e) {
+      const wasPinch = studio.gesture && studio.gesture.mode === 'pinch';
+      studio.pointers.delete(e.pointerId);
+      if (studioCanvas.hasPointerCapture(e.pointerId)) studioCanvas.releasePointerCapture(e.pointerId);
+      if (studio.pointers.size === 0) {
+        studio.gesture = null;
+      } else if (studio.pointers.size === 1 && wasPinch && studio.selectedUid) {
+        const layer = studio.layers.find(l => l.uid === studio.selectedUid);
+        const rem = Array.from(studio.pointers.values())[0];
+        const rect = studioCanvas.getBoundingClientRect();
+        studio.gesture = layer ? {
+          mode: 'drag',
+          uid: layer.uid,
+          startX: rem.x,
+          startY: rem.y,
+          origX: layer.x,
+          origY: layer.y,
+          rectW: Math.max(1, rect.width),
+          rectH: Math.max(1, rect.height)
+        } : null;
+      }
+    }
+    studioCanvas.addEventListener('pointerup', handleStudioPointerEnd);
+    studioCanvas.addEventListener('pointercancel', handleStudioPointerEnd);
+
+    // ツールバー操作
+    document.querySelectorAll('.studio-bg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        studio.bg = btn.dataset.studioBg;
+        renderStudioView();
+      });
+    });
+
+    document.getElementById('btn-studio-arrange').addEventListener('click', () => {
+      if (studio.layers.length === 0) return;
+      autoArrangeStudio();
+      showToast('バランスを整列しました');
+    });
+
+    document.getElementById('btn-studio-clear').addEventListener('click', () => {
+      if (studio.layers.length === 0) return;
+      clearStudioBoard(true);
+    });
+
+    document.getElementById('btn-studio-wishlist').addEventListener('click', () => {
+      studio.showWishlist = !studio.showWishlist;
+      renderStudioPicker();
+    });
+
+    document.getElementById('studio-sel-scale').addEventListener('input', (e) => {
+      const layer = studio.layers.find(l => l.uid === studio.selectedUid);
+      if (!layer) return;
+      layer.w = Number(e.target.value) / 100;
+      layer.manual = true;
+      document.getElementById('studio-sel-scale-val').textContent = `${e.target.value}%`;
+      renderStudioCanvas();
+    });
+
+    async function refreshSelectedLayerCutout() {
+      const layer = studio.layers.find(l => l.uid === studio.selectedUid);
+      if (!layer) return;
+      const item = state.items.find(i => i.id === layer.itemId);
+      if (!item) return;
+      try {
+        layer.cache = await getStudioItemCutout(item, layer.cutout, layer.sensitivity);
+        renderStudioCanvas();
+      } catch {
+        showToast('画像の更新に失敗しました');
+      }
+    }
+
+    document.getElementById('btn-studio-cutout-toggle').addEventListener('click', async () => {
+      const layer = studio.layers.find(l => l.uid === studio.selectedUid);
+      if (!layer) return;
+      layer.cutout = !layer.cutout;
+      renderStudioSelectedBar();
+      await refreshSelectedLayerCutout();
+    });
+
+    document.getElementById('studio-sel-sens').addEventListener('input', (e) => {
+      const layer = studio.layers.find(l => l.uid === studio.selectedUid);
+      if (!layer) return;
+      layer.sensitivity = Number(e.target.value);
+      document.getElementById('studio-sel-sens-val').textContent = String(layer.sensitivity);
+      if (studio.sensTimer) clearTimeout(studio.sensTimer);
+      studio.sensTimer = setTimeout(() => {
+        studio.sensTimer = null;
+        refreshSelectedLayerCutout();
+      }, 90);
+    });
+
+    document.getElementById('btn-studio-layer-up').addEventListener('click', () => {
+      const layer = studio.layers.find(l => l.uid === studio.selectedUid);
+      if (!layer) return;
+      const maxZ = studio.layers.reduce((m, l) => Math.max(m, l.z), 0);
+      layer.z = maxZ + 1;
+      layer.manual = true;
+      renderStudioCanvas();
+    });
+
+    document.getElementById('btn-studio-layer-down').addEventListener('click', () => {
+      const layer = studio.layers.find(l => l.uid === studio.selectedUid);
+      if (!layer) return;
+      const minZ = studio.layers.reduce((m, l) => Math.min(m, l.z), 0);
+      layer.z = minZ - 1;
+      layer.manual = true;
+      renderStudioCanvas();
+    });
+
+    document.getElementById('btn-studio-layer-rm').addEventListener('click', () => {
+      if (!studio.selectedUid) return;
+      studio.layers = studio.layers.filter(l => l.uid !== studio.selectedUid);
+      studio.selectedUid = null;
+      renderStudioView();
+    });
+
+    // 着せ替えボードをそのまま3:4画像にしてコーデ登録画面へ渡す
+    document.getElementById('btn-studio-save-look').addEventListener('click', () => {
+      if (studio.layers.length === 0) {
+        showToast('アイテムを1着以上並べてください');
+        return;
+      }
+      const exp = document.createElement('canvas');
+      exp.width = 900;
+      exp.height = 1200;
+      drawStudioToCanvas(exp, 900, 1200, false);
+      const dataUrl = exp.toDataURL('image/jpeg', 0.9);
+      const itemIds = Array.from(new Set(studio.layers.map(l => l.itemId)));
+      openLookEditor({ presetImages: [dataUrl], presetItemIds: itemIds });
+    });
+
+    // =========================================================
+    // 8. タブ4：アイテム（クローゼット＆着回し逆引き）
     // =========================================================
     function renderCloset() {
       const ownedCount = state.items.filter(i => i.status !== 'wishlist').length;
@@ -2201,11 +3233,13 @@
             <p class="text-xs font-semibold text-ink">登録されたアイテムがありません</p>
             <p class="text-[10px] text-muted">服を登録しておくと、コーデ写真に紐づけて「この服を使ったコーデ」を逆引きできます</p>
             <div class="flex flex-col gap-2 pt-1">
-              <button type="button" id="btn-empty-closet-add" class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85">最初のアイテムを登録する</button>
-              <button type="button" id="btn-empty-closet-demo" class="w-full py-2 rounded-sharp bg-base border border-ink text-ink text-xs font-semibold active:bg-subtle">サンプルデータを読み込む</button>
+              <button type="button" id="btn-empty-closet-bulk" class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85">写真をまとめて一括登録する</button>
+              <button type="button" id="btn-empty-closet-add" class="w-full py-2 rounded-sharp bg-base border border-ink text-ink text-xs font-semibold active:bg-subtle">1着ずつ登録する</button>
+              <button type="button" id="btn-empty-closet-demo" class="w-full py-2 rounded-sharp bg-base border border-hairline text-muted text-[11px] font-medium active:bg-subtle">サンプルデータを読み込む</button>
             </div>
           </div>
         `;
+        document.getElementById('btn-empty-closet-bulk').addEventListener('click', openBulkItemModal);
         document.getElementById('btn-empty-closet-add').addEventListener('click', () => openItemEditor(null));
         document.getElementById('btn-empty-closet-demo').addEventListener('click', loadDemoData);
         return;
@@ -2314,7 +3348,10 @@
           <button id="btn-id-buy" type="button" class="w-full py-2.5 rounded-sharp border border-ink bg-surface text-ink text-xs font-semibold active:bg-subtle">購入済み（手持ち）に移動</button>
         ` : ''}
 
-        <button id="btn-id-new-look" type="button" class="w-full py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85">この服のコーデを登録</button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-id-studio" type="button" class="py-2.5 rounded-sharp bg-base border border-ink text-ink text-xs font-semibold active:bg-subtle">着せ替えで使う</button>
+          <button id="btn-id-new-look" type="button" class="py-2.5 rounded-sharp bg-ink text-surface text-xs font-semibold active:opacity-85">コーデを登録</button>
+        </div>
 
         <div class="grid grid-cols-2 gap-2">
           <button id="btn-id-edit" type="button" class="py-2 rounded-sharp border border-hairline bg-base text-[11px] font-medium text-ink active:bg-subtle">編集</button>
@@ -2362,6 +3399,12 @@
         });
       }
 
+      document.getElementById('btn-id-studio').addEventListener('click', async () => {
+        closeModal('modal-item-detail');
+        switchTab('studio');
+        await addStudioItem(item, true);
+      });
+
       document.getElementById('btn-id-new-look').addEventListener('click', () => {
         closeModal('modal-item-detail');
         openLookEditor({ presetItemIds: [item.id] });
@@ -2393,6 +3436,7 @@
           return true;
         });
         if (!ok) return;
+        removeStudioItemById(item.id);
         closeModal('modal-item-detail');
         renderAllViews();
         showToast('削除しました');
@@ -2541,6 +3585,168 @@
     document.getElementById('form-item-meta').addEventListener('submit', (e) => { e.preventDefault(); saveCurrentItem(false); });
     document.getElementById('btn-save-and-continue').addEventListener('click', () => saveCurrentItem(true));
 
+
+    // =========================================================
+    // 9.5. アイテム一括登録（複数枚まとめて追加）
+    // =========================================================
+    const bulkState = {
+      entries: [] // { uid, photo, category, status, seasons, name }
+    };
+
+    function getBulkDefaults() {
+      const seasons = Array.from(document.querySelectorAll('input[name="bulkSeason"]:checked')).map(c => c.value);
+      return {
+        status: document.getElementById('bulk-default-status').value || 'owned',
+        category: document.getElementById('bulk-default-category').value || 'トップス',
+        seasons: seasons.length ? seasons : ['春', '秋']
+      };
+    }
+
+    function renderBulkItemsList() {
+      const count = bulkState.entries.length;
+      document.getElementById('bulk-count-label').textContent = `選択中の写真: ${count}枚`;
+      document.getElementById('bulk-photos-empty').classList.toggle('hidden', count > 0);
+      document.getElementById('btn-bulk-apply-all').classList.toggle('hidden', count === 0);
+
+      const submitBtn = document.getElementById('btn-bulk-save-submit');
+      submitBtn.disabled = count === 0;
+      submitBtn.textContent = `${count}着をまとめて登録する`;
+
+      const listEl = document.getElementById('bulk-items-list');
+      if (count === 0) {
+        listEl.innerHTML = '';
+        return;
+      }
+
+      listEl.innerHTML = bulkState.entries.map((entry, idx) => `
+        <div class="flex items-start gap-2.5 p-2 rounded-sharp bg-base border border-hairline">
+          <div class="w-14 aspect-[3/4] rounded-sharp overflow-hidden bg-surface border border-hairline shrink-0">
+            <img src="${entry.photo}" alt="写真${idx + 1}" class="w-full h-full object-cover" />
+          </div>
+          <div class="flex-1 min-w-0 space-y-1.5">
+            <div class="flex items-center gap-1.5">
+              <select data-bulk-cat="${entry.uid}" class="flex-1 px-2 py-1 rounded-sharp bg-surface border border-hairline text-[11px] font-medium text-ink focus:outline-none">
+                ${CATEGORIES.map(c => `<option value="${c}" ${entry.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+              <button type="button" data-bulk-rm="${entry.uid}" class="w-7 h-7 rounded-sharp bg-surface border border-hairline text-muted text-xs flex items-center justify-center shrink-0 active:bg-subtle" aria-label="削除">×</button>
+            </div>
+            <input type="text" data-bulk-name="${entry.uid}" value="${escapeHtml(entry.name)}" placeholder="アイテム名（任意・あとで入力OK）" class="w-full px-2 py-1 rounded-sharp bg-surface border border-hairline text-[11px] text-ink focus:outline-none focus:border-ink" />
+            <div class="flex items-center justify-between text-[9px] text-muted">
+              <span>${entry.status === 'wishlist' ? '検討中' : '手持ち'} / ${entry.seasons.join('・')}</span>
+              <span class="tabular-nums">#${idx + 1}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('[data-bulk-cat]').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const item = bulkState.entries.find(e => e.uid === sel.dataset.bulkCat);
+          if (item) item.category = sel.value;
+        });
+      });
+      listEl.querySelectorAll('[data-bulk-name]').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const item = bulkState.entries.find(e => e.uid === inp.dataset.bulkName);
+          if (item) item.name = inp.value;
+        });
+      });
+      listEl.querySelectorAll('[data-bulk-rm]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          bulkState.entries = bulkState.entries.filter(e => e.uid !== btn.dataset.bulkRm);
+          renderBulkItemsList();
+        });
+      });
+    }
+
+    function openBulkItemModal() {
+      bulkState.entries = [];
+      document.getElementById('bulk-default-status').value = state.closetStatus || 'owned';
+      document.getElementById('bulk-default-category').value = (state.closetCat && state.closetCat !== 'すべて') ? state.closetCat : 'トップス';
+      document.getElementById('bulk-loading-bar').classList.add('hidden');
+      renderBulkItemsList();
+      openModal('modal-bulk-items');
+    }
+
+    document.getElementById('btn-open-bulk-items').addEventListener('click', openBulkItemModal);
+    document.getElementById('btn-close-bulk-items').addEventListener('click', () => closeModal('modal-bulk-items'));
+    document.getElementById('btn-trigger-bulk-photos').addEventListener('click', () => document.getElementById('input-bulk-photos').click());
+    document.getElementById('bulk-photos-empty').addEventListener('click', () => document.getElementById('input-bulk-photos').click());
+
+    document.getElementById('btn-bulk-apply-all').addEventListener('click', () => {
+      const def = getBulkDefaults();
+      bulkState.entries.forEach(entry => {
+        entry.status = def.status;
+        entry.category = def.category;
+        entry.seasons = [...def.seasons];
+      });
+      renderBulkItemsList();
+      showToast('初期設定をすべての写真に反映しました');
+    });
+
+    document.getElementById('input-bulk-photos').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      const loadingBar = document.getElementById('bulk-loading-bar');
+      loadingBar.classList.remove('hidden');
+      const def = getBulkDefaults();
+      let failed = 0;
+
+      for (let i = 0; i < files.length; i++) {
+        loadingBar.textContent = `画像を読み込み中... (${i + 1} / ${files.length})`;
+        try {
+          const dataUrl = await compressPhotoFile(files[i], 800);
+          bulkState.entries.push({
+            uid: 'bk_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5),
+            photo: dataUrl,
+            category: def.category,
+            status: def.status,
+            seasons: [...def.seasons],
+            name: ''
+          });
+        } catch {
+          failed++;
+        }
+      }
+
+      loadingBar.classList.add('hidden');
+      renderBulkItemsList();
+      if (failed > 0) showToast(`${failed}枚の読み込みに失敗しました`);
+      e.target.value = '';
+    });
+
+    document.getElementById('btn-bulk-save-submit').addEventListener('click', async () => {
+      if (bulkState.entries.length === 0) return;
+      const count = bulkState.entries.length;
+      const baseTime = Date.now();
+
+      const ok = await runDbTask(async () => {
+        for (let i = 0; i < bulkState.entries.length; i++) {
+          const entry = bulkState.entries[i];
+          await dbPut('items', {
+            id: 'item_' + (baseTime + i) + '_' + Math.random().toString(36).slice(2, 5),
+            status: entry.status || 'owned',
+            category: entry.category || 'トップス',
+            seasons: entry.seasons && entry.seasons.length ? [...entry.seasons] : ['春', '秋'],
+            name: (entry.name || '').trim(),
+            memo: '',
+            photo: entry.photo,
+            dims: {},
+            createdAt: baseTime + i
+          });
+        }
+        await loadAllFromDB();
+        return true;
+      });
+      if (!ok) return;
+
+      bulkState.entries = [];
+      closeModal('modal-bulk-items');
+      renderAllViews();
+      showToast(`${count}着をまとめて登録しました`);
+    });
+
     // =========================================================
     // 10. 設定モーダル（データ管理）
     // =========================================================
@@ -2664,6 +3870,7 @@
         return true;
       });
       if (!ok) return;
+      clearStudioBoard(false);
       renderProfileModal();
       renderAllViews();
       showToast('全データを初期化しました');
